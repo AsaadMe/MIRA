@@ -1,5 +1,5 @@
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
 import math
 from statistics import mean, median, multimode, stdev, variance
@@ -13,31 +13,40 @@ from app.schemas import AnalyticsOverview, GenreStat, RatingBucket, TimelinePoin
 logger = logging.getLogger(__name__)
 
 
-def get_overview(db: Session) -> AnalyticsOverview:
-    total_rated = db.scalar(select(func.count(UserRating.id))) or 0
+def _year_bounds(year: int | None) -> tuple[datetime, datetime] | None:
+    if year is None:
+        return None
+    return datetime(year, 1, 1, tzinfo=timezone.utc), datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+
+
+def get_overview(db: Session, year: int | None = None) -> AnalyticsOverview:
+    bounds = _year_bounds(year)
+    rating_filters = [UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1]] if bounds else []
+
+    total_rated = db.scalar(select(func.count(UserRating.id)).where(*rating_filters)) or 0
     total_watchlist = db.scalar(select(func.count(WatchlistEntry.id))) or 0
     rated_by_type = dict(
         db.execute(
             select(Movie.media_type, func.count(Movie.id))
             .join(UserRating, UserRating.movie_id == Movie.id)
-            .where(Movie.media_type.in_(["movie", "tv_series", "video_game"]))
+            .where(Movie.media_type.in_(["movie", "tv_series", "video_game"]), *rating_filters)
             .group_by(Movie.media_type)
         ).all()
     )
     total_movies = rated_by_type.get("movie", 0)
     total_series = rated_by_type.get("tv_series", 0)
     total_games = rated_by_type.get("video_game", 0)
-    avg_user = db.scalar(select(func.avg(UserRating.rating)))
+    avg_user = db.scalar(select(func.avg(UserRating.rating)).where(*rating_filters))
     avg_imdb = db.scalar(
         select(func.avg(Movie.imdb_rating))
         .join(UserRating, UserRating.movie_id == Movie.id)
-        .where(Movie.imdb_rating.is_not(None))
+        .where(Movie.imdb_rating.is_not(None), *rating_filters)
     )
     total_runtime = (
         db.scalar(
-            select(func.coalesce(func.sum(Movie.runtime_minutes), 0)).join(
-                UserRating, UserRating.movie_id == Movie.id
-            )
+            select(func.coalesce(func.sum(Movie.runtime_minutes), 0))
+            .join(UserRating, UserRating.movie_id == Movie.id)
+            .where(*rating_filters)
         )
         or 0
     )
@@ -55,16 +64,19 @@ def get_overview(db: Session) -> AnalyticsOverview:
     )
 
 
-def get_rating_distribution(db: Session) -> list[RatingBucket]:
-    rows = db.execute(
-        select(UserRating.rating, func.count(UserRating.id)).group_by(UserRating.rating)
-    ).all()
+def get_rating_distribution(db: Session, year: int | None = None) -> list[RatingBucket]:
+    bounds = _year_bounds(year)
+    stmt = select(UserRating.rating, func.count(UserRating.id))
+    if bounds:
+        stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+    rows = db.execute(stmt.group_by(UserRating.rating)).all()
     counts = {r: c for r, c in rows}
     return [RatingBucket(rating=i, count=counts.get(i, 0)) for i in range(1, 11)]
 
 
-def get_genre_stats(db: Session, limit: int = 12) -> list[GenreStat]:
-    rows = db.execute(
+def get_genre_stats(db: Session, limit: int = 12, year: int | None = None) -> list[GenreStat]:
+    bounds = _year_bounds(year)
+    stmt = (
         select(
             Genre.name,
             func.count(MovieGenre.movie_id),
@@ -72,7 +84,11 @@ def get_genre_stats(db: Session, limit: int = 12) -> list[GenreStat]:
         )
         .join(MovieGenre, MovieGenre.genre_id == Genre.id)
         .join(UserRating, UserRating.movie_id == MovieGenre.movie_id)
-        .group_by(Genre.name)
+    )
+    if bounds:
+        stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+    rows = db.execute(
+        stmt.group_by(Genre.name)
         .order_by(func.count(MovieGenre.movie_id).desc())
         .limit(limit)
     ).all()
@@ -86,10 +102,12 @@ def get_genre_stats(db: Session, limit: int = 12) -> list[GenreStat]:
     ]
 
 
-def get_ratings_timeline(db: Session) -> list[TimelinePoint]:
-    ratings = db.scalars(
-        select(UserRating).where(UserRating.rated_at.is_not(None)).order_by(UserRating.rated_at.asc())
-    ).all()
+def get_ratings_timeline(db: Session, year: int | None = None) -> list[TimelinePoint]:
+    bounds = _year_bounds(year)
+    stmt = select(UserRating).where(UserRating.rated_at.is_not(None))
+    if bounds:
+        stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+    ratings = db.scalars(stmt.order_by(UserRating.rated_at.asc())).all()
     buckets: dict[str, list[int]] = defaultdict(list)
     for r in ratings:
         if r.rated_at:
@@ -137,13 +155,17 @@ def _skewness(vals: list[float], m: float, sd: float) -> float | None:
     return round(m3 / (sd**3), 3)
 
 
-def get_deep_analytics(db: Session) -> dict:
+def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     """Compute comprehensive statistical analytics & personal trivia from stored ratings."""
-    rated_rows = db.scalars(
+    bounds = _year_bounds(year)
+    stmt = (
         select(UserRating)
         .join(Movie, Movie.id == UserRating.movie_id)
         .options(selectinload(UserRating.movie).selectinload(Movie.genres))
-    ).all()
+    )
+    if bounds:
+        stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+    rated_rows = db.scalars(stmt).all()
 
     if not rated_rows:
         return {"empty": True}
@@ -533,6 +555,218 @@ def get_deep_analytics(db: Session) -> dict:
     }
 
 
+def get_available_years(db: Session) -> list[int]:
+    dates = db.scalars(select(UserRating.rated_at).where(UserRating.rated_at.is_not(None))).all()
+    return sorted({d.year for d in dates if d is not None}, reverse=True)
+
+
+def get_activity_calendar(db: Session, year: int | None = None) -> dict:
+    """Return a 365-day (or full-year) rating activity grid and day-of-week breakdown."""
+    bounds = _year_bounds(year)
+    stmt = (
+        select(UserRating)
+        .join(Movie, Movie.id == UserRating.movie_id)
+        .options(selectinload(UserRating.movie))
+        .where(UserRating.rated_at.is_not(None))
+    )
+    if bounds:
+        stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+    rows = db.scalars(stmt).all()
+
+    by_day: dict[date, list[str]] = defaultdict(list)
+    dow_ratings: dict[int, list[int]] = defaultdict(list)
+    for r in rows:
+        if r.rated_at is None:
+            continue
+        d = r.rated_at.date()
+        by_day[d].append(r.movie.title)
+        dow_ratings[d.weekday()].append(r.rating)
+
+    if year is not None:
+        start_d = date(year, 1, 1)
+        end_d = date(year, 12, 31)
+    else:
+        end_d = max(by_day.keys()) if by_day else datetime.now(timezone.utc).date()
+        start_d = end_d - timedelta(days=364)
+
+    heatmap: list[dict] = []
+    cur = start_d
+    while cur <= end_d:
+        titles = by_day.get(cur, [])
+        heatmap.append({"date": cur.isoformat(), "count": len(titles), "titles": titles[:3]})
+        cur += timedelta(days=1)
+
+    dow_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    day_of_week = [
+        {
+            "day": dow_names[i],
+            "count": len(dow_ratings[i]),
+            "avg_rating": round(mean(dow_ratings[i]), 2) if dow_ratings[i] else None,
+        }
+        for i in range(7)
+    ]
+
+    return {
+        "start_date": start_d.isoformat(),
+        "end_date": end_d.isoformat(),
+        "heatmap": heatmap,
+        "day_of_week": day_of_week,
+    }
+
+
+def get_watchlist_recommendations(db: Session, limit: int = 8) -> list[dict]:
+    """Score unrated watchlist items using personal genre, director, and IMDb rating affinity."""
+    rated_rows = db.scalars(
+        select(UserRating)
+        .join(Movie, Movie.id == UserRating.movie_id)
+        .options(selectinload(UserRating.movie).selectinload(Movie.genres))
+    ).all()
+    if not rated_rows:
+        return []
+
+    global_avg = mean([r.rating for r in rated_rows])
+    genre_sums: dict[str, list[int]] = defaultdict(list)
+    dir_sums: dict[str, list[int]] = defaultdict(list)
+    for r in rated_rows:
+        for g in r.movie.genres:
+            genre_sums[g.name].append(r.rating)
+        if r.movie.directors:
+            for d in r.movie.directors.split(","):
+                name = d.strip()
+                if name:
+                    dir_sums[name].append(r.rating)
+
+    prior_weight = 5
+    genre_shrunk = {
+        g: (sum(vals) + prior_weight * global_avg) / (len(vals) + prior_weight)
+        for g, vals in genre_sums.items()
+    }
+    dir_avgs = {d: (mean(vals), len(vals)) for d, vals in dir_sums.items() if len(vals) >= 2}
+
+    watchlist_entries = db.scalars(
+        select(WatchlistEntry)
+        .join(Movie, Movie.id == WatchlistEntry.movie_id)
+        .outerjoin(UserRating, UserRating.movie_id == Movie.id)
+        .where(UserRating.id.is_(None))
+        .options(selectinload(WatchlistEntry.movie).selectinload(Movie.genres))
+    ).all()
+
+    scored: list[dict] = []
+    for entry in watchlist_entries:
+        m = entry.movie
+        m_genres = [g.name for g in m.genres]
+        if m_genres:
+            g_scores = [genre_shrunk.get(g, global_avg) for g in m_genres]
+            base_score = mean(g_scores)
+        else:
+            base_score = global_avg
+
+        dir_boost = 0.0
+        best_dir: tuple[str, float] | None = None
+        if m.directors:
+            for d in m.directors.split(","):
+                name = d.strip()
+                if name in dir_avgs:
+                    d_avg, _ = dir_avgs[name]
+                    delta = d_avg - global_avg
+                    if best_dir is None or d_avg > best_dir[1]:
+                        best_dir = (name, d_avg)
+                    dir_boost = max(dir_boost, max(-1.0, min(1.5, delta * 0.45)))
+
+        imdb_boost = (m.imdb_rating - 7.0) * 0.35 if m.imdb_rating is not None else 0.0
+        predicted = round(max(1.0, min(10.0, base_score + dir_boost + imdb_boost)), 1)
+        match_pct = int(max(50, min(99, round(predicted * 10))))
+
+        reasons: list[str] = []
+        if m_genres:
+            top_g = max(m_genres, key=lambda g: genre_shrunk.get(g, global_avg))
+            if top_g in genre_sums:
+                reasons.append(f"{top_g} (your avg {round(mean(genre_sums[top_g]), 1)})")
+            else:
+                reasons.append(top_g)
+        if best_dir is not None:
+            reasons.append(f"Dir. {best_dir[0]} (avg {round(best_dir[1], 1)})")
+        if m.imdb_rating is not None:
+            reasons.append(f"IMDb {m.imdb_rating:.1f}")
+
+        scored.append(
+            {
+                "id": m.id,
+                "imdb_id": m.imdb_id,
+                "title": m.title,
+                "release_year": m.release_year,
+                "media_type": m.media_type,
+                "runtime_minutes": m.runtime_minutes,
+                "imdb_rating": m.imdb_rating,
+                "genres": m_genres[:3],
+                "predicted_rating": predicted,
+                "match_pct": match_pct,
+                "reasons": reasons[:3],
+            }
+        )
+
+    scored.sort(key=lambda x: (-x["predicted_rating"], -(x["imdb_rating"] or 0.0), x["title"]))
+    return scored[:limit]
+
+
+def get_year_summary(db: Session, year: int) -> dict:
+    """Return Year-in-Review highlights (first/last rated, hours, top genres/directors)."""
+    bounds = _year_bounds(year)
+    assert bounds is not None
+    rows = db.scalars(
+        select(UserRating)
+        .join(Movie, Movie.id == UserRating.movie_id)
+        .where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+        .options(selectinload(UserRating.movie).selectinload(Movie.genres))
+        .order_by(UserRating.rated_at.asc(), UserRating.id.asc())
+    ).all()
+
+    if not rows:
+        return {"year": year, "empty": True, "total_rated": 0}
+
+    def _brief(r: UserRating) -> dict:
+        return {
+            "imdb_id": r.movie.imdb_id,
+            "title": r.movie.title,
+            "release_year": r.movie.release_year,
+            "rating": r.rating,
+            "rated_at": r.rated_at.date().isoformat() if r.rated_at else None,
+        }
+
+    genre_counts: Counter[str] = Counter()
+    dir_counts: Counter[str] = Counter()
+    total_mins = 0
+    for r in rows:
+        total_mins += r.movie.runtime_minutes or 0
+        for g in r.movie.genres:
+            genre_counts[g.name] += 1
+        if r.movie.directors:
+            for d in r.movie.directors.split(","):
+                name = d.strip()
+                if name:
+                    dir_counts[name] += 1
+
+    top_rated = sorted(rows, key=lambda r: (-r.rating, -(r.movie.imdb_rating or 0.0), r.movie.title))[:3]
+    worst_rated = sorted(
+        rows,
+        key=lambda r: (r.rating, r.movie.imdb_rating if r.movie.imdb_rating is not None else 10.0, r.movie.title),
+    )[:3]
+
+    return {
+        "year": year,
+        "empty": False,
+        "total_rated": len(rows),
+        "total_hours": round(total_mins / 60),
+        "avg_user_rating": round(mean([r.rating for r in rows]), 2),
+        "first_title": _brief(rows[0]),
+        "last_title": _brief(rows[-1]),
+        "top_rated": [_brief(r) for r in top_rated],
+        "worst_rated": [_brief(r) for r in worst_rated],
+        "top_genres": [{"name": g, "count": c} for g, c in genre_counts.most_common(5)],
+        "top_directors": [{"name": d, "count": c} for d, c in dir_counts.most_common(5)],
+    }
+
+
 def compute_analytics_snapshot(db: Session) -> dict:
     """Compute all analytics payloads and attach UTC computed_at timestamp."""
     computed_at = datetime.now(timezone.utc).isoformat()
@@ -545,6 +779,10 @@ def compute_analytics_snapshot(db: Session) -> dict:
         "genres": [g.model_dump() for g in get_genre_stats(db)],
         "timeline": [t.model_dump() for t in get_ratings_timeline(db)],
         "insights": insights,
+        "activity_calendar": get_activity_calendar(db),
+        "watchlist_picks": get_watchlist_recommendations(db),
+        "years": get_available_years(db),
+        "year_summary": None,
     }
 
 
@@ -566,6 +804,29 @@ def refresh_analytics_cache(db: Session) -> dict:
 def get_cached_analytics(db: Session) -> dict:
     """Return cached analytics from PostgreSQL, computing once if not yet stored."""
     row = db.get(AnalyticsSnapshot, 1)
-    if row and row.payload:
+    if row and row.payload and "activity_calendar" in row.payload and "watchlist_picks" in row.payload:
         return row.payload
     return refresh_analytics_cache(db)
+
+
+def get_dashboard_payload(db: Session, year: int | None = None) -> dict:
+    """Return full dashboard analytics, either from All-Time cache or scoped to a single year."""
+    if year is None:
+        return get_cached_analytics(db)
+
+    cached = get_cached_analytics(db)
+    computed_at = datetime.now(timezone.utc).isoformat()
+    insights = get_deep_analytics(db, year=year)
+    insights["computed_at"] = computed_at
+    return {
+        "computed_at": computed_at,
+        "overview": get_overview(db, year=year).model_dump(),
+        "ratings": [b.model_dump() for b in get_rating_distribution(db, year=year)],
+        "genres": [g.model_dump() for g in get_genre_stats(db, year=year)],
+        "timeline": [t.model_dump() for t in get_ratings_timeline(db, year=year)],
+        "insights": insights,
+        "activity_calendar": get_activity_calendar(db, year=year),
+        "watchlist_picks": cached.get("watchlist_picks", []),
+        "years": cached.get("years") or get_available_years(db),
+        "year_summary": get_year_summary(db, year),
+    }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Calendar, Film, RefreshCw } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -16,43 +16,86 @@ import {
 import { api } from "../api";
 import { getSavedTheme, getThemeOption } from "../theme";
 import type {
+  ActivityCalendar,
+  ActivityHeatmapDay,
   AnalyticsInsights,
   AnalyticsOverview,
   GenreStat,
   RatingBucket,
   TimelinePoint,
+  YearSummary,
 } from "../types";
 
+function buildHeatmapWeeks(days: ActivityHeatmapDay[]): (ActivityHeatmapDay | null)[][] {
+  if (days.length === 0) return [];
+  const firstDate = new Date(`${days[0].date}T00:00:00Z`);
+  // Saturday=0 .. Friday=6
+  const startOffset = (firstDate.getUTCDay() + 1) % 7;
+  const cells: (ActivityHeatmapDay | null)[] = Array.from({ length: startOffset }, () => null);
+  cells.push(...days);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const weeks: (ActivityHeatmapDay | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    weeks.push(cells.slice(i, i + 7));
+  }
+  return weeks;
+}
+
+function heatmapCellClass(count: number): string {
+  if (count === 0) return "bg-slate-800/80";
+  if (count === 1) return "bg-amber-500/35";
+  if (count <= 3) return "bg-amber-500/65";
+  return "bg-amber-400";
+}
+
 export function DashboardPage() {
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [years, setYears] = useState<number[]>([]);
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [ratings, setRatings] = useState<RatingBucket[]>([]);
   const [genres, setGenres] = useState<GenreStat[]>([]);
   const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
   const [insights, setInsights] = useState<AnalyticsInsights | null>(null);
+  const [activityCal, setActivityCal] = useState<ActivityCalendar | null>(null);
+  const [yearSummary, setYearSummary] = useState<YearSummary | null>(null);
+  const [brokenPosters, setBrokenPosters] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(() => {
-    return Promise.all([
-      api.getOverview(),
-      api.getRatingDist(),
-      api.getGenreStats(),
-      api.getTimeline(),
-      api.getInsights(),
-    ])
-      .then(([ov, rat, gen, tl, ins]) => {
-        setOverview(ov);
-        setRatings(rat);
-        setGenres(gen);
-        setTimeline(tl);
-        setInsights(ins);
+  const markBrokenPoster = (imdbId: string) => {
+    setBrokenPosters((prev) => {
+      if (prev.has(imdbId)) return prev;
+      const next = new Set(prev);
+      next.add(imdbId);
+      return next;
+    });
+  };
+
+  const loadDashboard = useCallback((year: number | null) => {
+    return api
+      .getDashboard(year)
+      .then((d) => {
+        setOverview(d.overview);
+        setRatings(d.ratings);
+        setGenres(d.genres);
+        setTimeline(d.timeline);
+        setInsights(d.insights);
+        setActivityCal(d.activity_calendar ?? null);
+        setYears(d.years ?? []);
+        setYearSummary(d.year_summary ?? null);
       })
       .catch((e) => setError(e.message));
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    loadDashboard(selectedYear);
+  }, [loadDashboard, selectedYear]);
+
+  const heatmapWeeks = useMemo(
+    () => buildHeatmapWeeks(activityCal?.heatmap ?? []),
+    [activityCal?.heatmap]
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -64,7 +107,7 @@ export function DashboardPage() {
           const job = await api.getJob(res.job_id);
           if (job.status === "completed") {
             clearInterval(timer);
-            await loadDashboard();
+            await loadDashboard(selectedYear);
             setRefreshing(false);
           } else if (job.status === "failed") {
             clearInterval(timer);
@@ -112,15 +155,152 @@ export function DashboardPage() {
             )}
           </p>
         </div>
-        <button
-          disabled={refreshing}
-          onClick={handleRefresh}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          {refreshing ? "Refreshing..." : "Refresh Analytics"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5">
+            <Calendar className="h-4 w-4 text-amber-400" />
+            <select
+              aria-label="Year in Review"
+              value={selectedYear ?? "all"}
+              onChange={(e) => setSelectedYear(e.target.value === "all" ? null : Number(e.target.value))}
+              className="bg-transparent text-sm text-slate-100 focus:outline-none"
+            >
+              <option value="all" className="bg-slate-900">
+                All-Time
+              </option>
+              {years.map((y) => (
+                <option key={y} value={y} className="bg-slate-900">
+                  {y} Wrapped
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            disabled={refreshing}
+            onClick={handleRefresh}
+            className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Refreshing..." : "Refresh Analytics"}
+          </button>
+        </div>
       </div>
+
+      {/* Year in Review Banner */}
+      {yearSummary && !yearSummary.empty && (
+        <div className="rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-slate-900/90 to-slate-900 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold uppercase tracking-wider text-amber-300">
+              {yearSummary.year} Year in Review
+            </h2>
+            <span className="text-xs text-slate-300">
+              {yearSummary.total_rated} titles rated • {yearSummary.total_hours ?? 0} hrs watched • avg{" "}
+              {yearSummary.avg_user_rating ?? "—"}
+            </span>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {yearSummary.top_rated && yearSummary.top_rated.length > 0 && (
+              <div className="rounded-lg border border-emerald-500/30 bg-slate-950/60 p-3.5">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                  3 Best Rated in {yearSummary.year}
+                </div>
+                <div className="space-y-2">
+                  {yearSummary.top_rated.map((item) => (
+                    <div key={`best-${item.imdb_id}`} className="flex items-center gap-2.5">
+                      <div className="h-11 w-8 shrink-0 overflow-hidden rounded bg-slate-800">
+                        {!brokenPosters.has(item.imdb_id) ? (
+                          <img
+                            src={`/api/posters/${item.imdb_id}.jpg`}
+                            alt={item.title}
+                            loading="lazy"
+                            onError={() => markBrokenPoster(item.imdb_id)}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-slate-600">
+                            <Film className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-white">
+                          {item.title} {item.release_year ? `(${item.release_year})` : ""}
+                        </div>
+                        <div className="text-xs text-slate-400">{item.rated_at ?? ""}</div>
+                      </div>
+                      <span className="shrink-0 rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                        ★ {item.rating}/10
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {yearSummary.worst_rated && yearSummary.worst_rated.length > 0 && (
+              <div className="rounded-lg border border-rose-500/30 bg-slate-950/60 p-3.5">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+                  3 Worst Rated in {yearSummary.year}
+                </div>
+                <div className="space-y-2">
+                  {yearSummary.worst_rated.map((item) => (
+                    <div key={`worst-${item.imdb_id}`} className="flex items-center gap-2.5">
+                      <div className="h-11 w-8 shrink-0 overflow-hidden rounded bg-slate-800">
+                        {!brokenPosters.has(item.imdb_id) ? (
+                          <img
+                            src={`/api/posters/${item.imdb_id}.jpg`}
+                            alt={item.title}
+                            loading="lazy"
+                            onError={() => markBrokenPoster(item.imdb_id)}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-slate-600">
+                            <Film className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-white">
+                          {item.title} {item.release_year ? `(${item.release_year})` : ""}
+                        </div>
+                        <div className="text-xs text-slate-400">{item.rated_at ?? ""}</div>
+                      </div>
+                      <span className="shrink-0 rounded bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-300">
+                        ★ {item.rating}/10
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {yearSummary.top_genres && yearSummary.top_genres.length > 0 && (
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-slate-400">Top Genres</div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {yearSummary.top_genres.slice(0, 5).map((g) => (
+                    <span key={g.name} className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-200">
+                      {g.name} ({g.count})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {yearSummary.top_directors && yearSummary.top_directors.length > 0 && (
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-slate-400">Top Directors</div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {yearSummary.top_directors.slice(0, 4).map((d) => (
+                    <span key={d.name} className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-200">
+                      {d.name} ({d.count})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -204,6 +384,73 @@ export function DashboardPage() {
           </div>
         )}
       </div>
+
+      {/* Rating Activity Heatmap & Day-of-Week */}
+      {activityCal && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                Rating Activity Calendar ({activityCal.start_date} → {activityCal.end_date})
+              </h2>
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                <span>Less</span>
+                <span className="h-2.5 w-2.5 rounded-sm bg-slate-800/80" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-amber-500/35" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-amber-500/65" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                <span>More</span>
+              </div>
+            </div>
+            <div className="flex items-stretch gap-2">
+              <div className="grid shrink-0 grid-rows-7 gap-[2px] text-[10px] leading-none text-slate-400">
+                {["Sat", "", "Mon", "", "Wed", "", "Fri"].map((label, idx) => (
+                  <div key={idx} className="flex items-center justify-end pr-1">
+                    {label}
+                  </div>
+                ))}
+              </div>
+              <div
+                className="grid flex-1 gap-[2px]"
+                style={{ gridTemplateColumns: `repeat(${Math.max(1, heatmapWeeks.length)}, minmax(0, 1fr))` }}
+              >
+                {heatmapWeeks.map((week, wi) => (
+                  <div key={wi} className="flex flex-col gap-[2px]">
+                    {week.map((day, di) =>
+                      day ? (
+                        <div
+                          key={day.date}
+                          title={`${day.date}: ${day.count} rated${day.titles.length ? ` (${day.titles.join(", ")})` : ""}`}
+                          className={`aspect-square w-full rounded-[2px] ${heatmapCellClass(day.count)}`}
+                        />
+                      ) : (
+                        <div key={`pad-${wi}-${di}`} className="aspect-square w-full" />
+                      )
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+              By Day of Week
+            </h2>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={activityCal.day_of_week}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="day" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                  <YAxis stroke="#94a3b8" allowDecimals={false} width={32} />
+                  <Tooltip contentStyle={{ backgroundColor: theme.tooltipBg, borderColor: "#334155" }} />
+                  <Bar dataKey="count" fill={theme.chartPrimary} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Deep Trivia & Statistical Analytics */}
       {insights && !insights.empty && insights.stats && (

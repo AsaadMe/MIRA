@@ -618,3 +618,32 @@ def test_watchlist_does_not_affect_analytics_and_library_counts(client, db_sessi
         "rated": 3,
         "watchlist": 1,
     }
+
+
+def test_dashboard_activity_taste_match_and_year_in_review(client, db_session):
+    import_csv_data(db_session, SAMPLE_RATINGS_CSV, dataset_type="ratings", mode="merge")
+    import_csv_data(
+        db_session,
+        "Const,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Created\n"
+        "tt9990002,Watchlist Pick Drama,https://www.imdb.com/title/tt9990002/,movie,8.6,120,2024,\"Drama, Crime\",1000,2024-05-01\n",
+        dataset_type="watchlist",
+        mode="merge",
+    )
+
+    all_resp = client.get("/api/analytics/dashboard")
+    assert all_resp.status_code == 200
+    data = all_resp.json()
+    assert len(data["activity_calendar"]["heatmap"]) == 365
+    assert len(data["activity_calendar"]["day_of_week"]) == 7
+    assert len(data["watchlist_picks"]) == 1
+    assert data["watchlist_picks"][0]["imdb_id"] == "tt9990002"
+    assert 2024 in data["years"]
+
+    year_resp = client.get("/api/analytics/dashboard?year=2024")
+    assert year_resp.status_code == 200
+    ydata = year_resp.json()
+    assert ydata["year_summary"]["year"] == 2024
+    assert ydata["year_summary"]["total_rated"] == 3
+    assert len(ydata["year_summary"]["top_rated"]) == 3
+    assert len(ydata["year_summary"]["worst_rated"]) == 3
+    assert ydata["year_summary"]["worst_rated"][0]["imdb_id"] == "tt0468569"

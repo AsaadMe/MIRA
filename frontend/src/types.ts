@@ -219,3 +219,71 @@ export interface AnalyticsInsights {
   };
   taste_profile?: string[];
 }
+
+export interface ActivityHeatmapDay {
+  date: string;
+  count: number;
+  titles: string[];
+}
+
+export interface DayOfWeekStat {
+  day: string;
+  count: number;
+  avg_rating: number | null;
+}
+
+export interface ActivityCalendar {
+  start_date: string;
+  end_date: string;
+  heatmap: ActivityHeatmapDay[];
+  day_of_week: DayOfWeekStat[];
+}
+
+export interface WatchlistPick {
+  id: number;
+  imdb_id: string;
+  title: string;
+  release_year: number | null;
+  media_type: string;
+  runtime_minutes: number | null;
+  imdb_rating: number | null;
+  genres: string[];
+  predicted_rating: number;
+  match_pct: number;
+  reasons: string[];
+}
+
+export interface YearTitleBrief {
+  imdb_id: string;
+  title: string;
+  release_year: number | null;
+  rating: number;
+  rated_at: string | null;
+}
+
+export interface YearSummary {
+  year: number;
+  empty: boolean;
+  total_rated: number;
+  total_hours?: number;
+  avg_user_rating?: number;
+  first_title?: YearTitleBrief;
+  last_title?: YearTitleBrief;
+  top_rated?: YearTitleBrief[];
+  worst_rated?: YearTitleBrief[];
+  top_genres?: { name: string; count: number }[];
+  top_directors?: { name: string; count: number }[];
+}
+
+export interface DashboardPayload {
+  computed_at: string;
+  overview: AnalyticsOverview;
+  ratings: RatingBucket[];
+  genres: GenreStat[];
+  timeline: TimelinePoint[];
+  insights: AnalyticsInsights;
+  activity_calendar?: ActivityCalendar;
+  watchlist_picks?: WatchlistPick[];
+  years?: number[];
+  year_summary?: YearSummary | null;
+}

@@ -39,7 +39,7 @@ from app.schemas import (
     SyncHistoryOut,
     TimelinePoint,
 )
-from app.services.analytics_service import get_cached_analytics
+from app.services.analytics_service import get_cached_analytics, get_dashboard_payload
 from app.services.import_export_service import safe_export_path, safe_upload_path
 from app.services.sync_service import _cache_poster_locally
 
@@ -429,6 +429,14 @@ def analytics_timeline(db: Session = Depends(get_db)):
 @router.get("/analytics/insights")
 def analytics_insights(db: Session = Depends(get_db)):
     return get_cached_analytics(db)["insights"]
+
+
+@router.get("/analytics/dashboard")
+def analytics_dashboard(
+    year: int | None = Query(default=None, ge=1900, le=2100),
+    db: Session = Depends(get_db),
+):
+    return get_dashboard_payload(db, year=year)
 
 
 @router.post("/analytics/refresh", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)

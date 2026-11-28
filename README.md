@@ -30,6 +30,35 @@
 | `scheduler` | Periodic loop (`app.scheduler`) polling `app_settings` for daily full syncs with a 1-hour retry cooldown. |
 | `postgres` / `redis` | Internal-only (`backend_net`) storage with named volumes (`postgres_data`, `redis_data`, `mira_uploads`, `mira_exports`, `mira_posters`). |
 
+```mermaid
+flowchart LR
+    User(["Browser / Client"]) -->|"HTTP :8080"| Nginx["nginx (nginx:1.27-alpine)"]
+
+    subgraph frontend_net["frontend_net (bridge)"]
+        Nginx -->|"/* (SPA)"| Frontend["frontend (:8080 unprivileged)"]
+        Nginx -->|"/api/*, /health, /metrics"| API["api (FastAPI :8000)"]
+        Worker["worker (RQ Worker)"]
+        Scheduler["scheduler (Python Loop)"]
+    end
+
+    subgraph backend_net["backend_net (internal: true)"]
+        API --> Postgres[("postgres:16-alpine :5432")]
+        API --> Redis[("redis:7-alpine :6379")]
+        Worker --> Postgres
+        Worker --> Redis
+        Scheduler --> Postgres
+        Scheduler --> Redis
+    end
+
+    Worker -.->|"HTTPS Egress"| External["IMDb GraphQL, Suggestion & Wikidata SPARQL"]
+    API -.->|"HTTPS Search & Lazy Posters"| External
+
+    subgraph monitoring["Optional Profile: monitoring"]
+        Prom["prometheus (:9090)"] -->|"/metrics"| API
+        Graf["grafana (:3000)"] --> Prom
+    end
+```
+
 ---
 
 ## Quickstart

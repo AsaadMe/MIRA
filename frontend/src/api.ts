@@ -2,6 +2,7 @@ import type {
   AnalyticsInsights,
   AnalyticsOverview,
   AppSettings,
+  DashboardPayload,
   GenreStat,
   IMDbSearchResult,
   JobOut,
@@ -41,6 +42,8 @@ export const api = {
   getGenreStats: () => request<GenreStat[]>("/api/analytics/genres"),
   getTimeline: () => request<TimelinePoint[]>("/api/analytics/timeline"),
   getInsights: () => request<AnalyticsInsights>("/api/analytics/insights"),
+  getDashboard: (year?: number | null) =>
+    request<DashboardPayload>(year ? `/api/analytics/dashboard?year=${year}` : "/api/analytics/dashboard"),
   refreshAnalytics: () =>
     request<{ job_id: string }>("/api/analytics/refresh", { method: "POST" }),
 
