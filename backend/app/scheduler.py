@@ -61,10 +61,10 @@ def check_and_enqueue_sync() -> None:
                 db,
                 job_type="imdb_sync",
                 func_path="app.tasks.task_imdb_sync",
-                sync_type="ratings",
+                sync_type="full",
                 retry_on_failure=True,
             )
-            logger.info("Scheduled automatic IMDb ratings sync job %s", job.id)
+            logger.info("Scheduled automatic IMDb sync job %s", job.id)
     except Exception:
         logger.exception("Scheduler check failed")
     finally:

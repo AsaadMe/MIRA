@@ -97,12 +97,22 @@ class ExportRequest(BaseModel):
     dataset: str = Field(default="library", pattern="^(ratings|watchlist|library|backup)$")
 
 
+class LibraryCounts(BaseModel):
+    all: int
+    movies: int
+    tv_series: int
+    video_game: int
+    rated: int
+    watchlist: int
+
+
 class AnalyticsOverview(BaseModel):
     total_titles: int
     total_rated: int
     total_watchlist: int
     total_movies: int
     total_series: int
+    total_games: int = 0
     avg_user_rating: float | None = None
     avg_imdb_rating: float | None = None
     total_runtime_minutes: int

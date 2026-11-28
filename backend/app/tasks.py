@@ -44,7 +44,7 @@ def _mark_failed(db, job: BackgroundJob | None, exc: Exception) -> None:
         db.commit()
 
 
-def task_imdb_sync(job_id: str, sync_type: str = "ratings") -> dict:
+def task_imdb_sync(job_id: str, sync_type: str = "full") -> dict:
     token = job_id_ctx.set(job_id)
     db = SessionLocal()
     job = None
@@ -52,7 +52,12 @@ def task_imdb_sync(job_id: str, sync_type: str = "ratings") -> dict:
         job = _mark_started(db, uuid.UUID(job_id))
         logger.info("Starting IMDb sync (type=%s)", sync_type)
         history = run_imdb_sync(db, sync_type=sync_type)
-        if history.items_added > 0 or history.items_updated > 0 or db.get(AnalyticsSnapshot, 1) is None:
+        if (
+            history.items_added > 0
+            or history.items_updated > 0
+            or history.items_removed > 0
+            or db.get(AnalyticsSnapshot, 1) is None
+        ):
             refresh_analytics_cache(db)
         if history.items_added > 0:
             enqueue_tracked_job(

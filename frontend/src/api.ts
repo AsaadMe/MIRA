@@ -5,6 +5,7 @@ import type {
   GenreStat,
   IMDbSearchResult,
   JobOut,
+  LibraryCounts,
   MovieDetail,
   MovieSummary,
   PaginatedMovies,
@@ -31,6 +32,7 @@ export const api = {
     return request<PaginatedMovies>(`/api/movies?${qs.toString()}`);
   },
   getMovie: (id: number) => request<MovieDetail>(`/api/movies/${id}`),
+  getLibraryCounts: () => request<LibraryCounts>("/api/movies/counts"),
   getGenres: () => request<string[]>("/api/genres"),
   searchImdb: (q: string) => request<IMDbSearchResult[]>(`/api/imdb/search?q=${encodeURIComponent(q)}`),
 
@@ -42,7 +44,7 @@ export const api = {
   refreshAnalytics: () =>
     request<{ job_id: string }>("/api/analytics/refresh", { method: "POST" }),
 
-  triggerSync: (syncType = "ratings") =>
+  triggerSync: (syncType: "full" | "ratings" | "watchlist" = "full") =>
     request<{ job_id: string }>(`/api/sync/imdb?sync_type=${syncType}`, { method: "POST" }),
   enrichPosters: () =>
     request<{ job_id: string }>("/api/movies/enrich-posters", { method: "POST" }),

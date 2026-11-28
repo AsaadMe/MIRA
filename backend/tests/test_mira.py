@@ -418,10 +418,203 @@ def test_scheduler_enqueues_daily_ratings_sync_and_avoids_duplicate_storm(db_ses
     scheduler.check_and_enqueue_sync()
     jobs = db_session.query(BackgroundJob).filter_by(job_type="imdb_sync").all()
     assert len(jobs) == 1
-    assert fake_queue.enqueue.call_args.kwargs["sync_type"] == "ratings"
+    assert fake_queue.enqueue.call_args.kwargs["sync_type"] == "full"
 
     # Even if that job fails immediately, scheduler won't re-enqueue within 1 hour
     jobs[0].status = "failed"
     db_session.commit()
     scheduler.check_and_enqueue_sync()
     assert db_session.query(BackgroundJob).filter_by(job_type="imdb_sync").count() == 1
+
+
+def test_graphql_provider_parses_watchlist(monkeypatch):
+    calls = []
+
+    class FakeResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            calls.append(json)
+            q = json["query"]
+            if "userProfile" in q:
+                return FakeResp(200, {"data": {"userProfile": {"userId": "ur99887766", "nickName": "Tester"}}})
+            assert "predefinedList" in q
+            assert json["variables"]["userId"] == "ur99887766"
+            after = json["variables"].get("after")
+            if after is None:
+                return FakeResp(
+                    200,
+                    {
+                        "data": {
+                            "predefinedList": {
+                                "id": "ls051877308",
+                                "items": {
+                                    "total": 2,
+                                    "pageInfo": {"hasNextPage": True, "endCursor": "wl-cursor-2"},
+                                    "edges": [
+                                        {
+                                            "node": {
+                                                "createdDate": "2024-12-13T06:53:59Z",
+                                                "listItem": {
+                                                    "__typename": "Title",
+                                                    "id": "tt0035093",
+                                                    "titleText": {"text": "Mrs. Miniver"},
+                                                    "titleType": {"id": "movie", "isEpisode": False, "isSeries": False},
+                                                    "releaseYear": {"year": 1942},
+                                                    "runtime": {"seconds": 8040},
+                                                    "primaryImage": {"url": "https://m.media-amazon.com/miniver.jpg"},
+                                                    "ratingsSummary": {"aggregateRating": 7.6},
+                                                    "genres": {"genres": [{"text": "Drama"}, {"text": "War"}]},
+                                                },
+                                            }
+                                        }
+                                    ],
+                                },
+                            }
+                        }
+                    },
+                )
+            assert after == "wl-cursor-2"
+            return FakeResp(
+                200,
+                {
+                    "data": {
+                        "predefinedList": {
+                            "id": "ls051877308",
+                            "items": {
+                                "total": 2,
+                                "pageInfo": {"hasNextPage": False, "endCursor": None},
+                                "edges": [
+                                    {
+                                        "node": {
+                                            "createdDate": "2024-12-14T08:00:00Z",
+                                            "listItem": {
+                                                "__typename": "Title",
+                                                "id": "tt0075404",
+                                                "titleText": {"text": "The Ascent"},
+                                                "titleType": {"id": "movie", "isEpisode": False, "isSeries": False},
+                                                "releaseYear": {"year": 1977},
+                                                "runtime": {"seconds": 6660},
+                                                "primaryImage": None,
+                                                "ratingsSummary": {"aggregateRating": 8.2},
+                                                "genres": {"genres": [{"text": "Drama"}]},
+                                            },
+                                        }
+                                    }
+                                ],
+                            },
+                        }
+                    }
+                },
+            )
+
+    monkeypatch.setattr("app.providers.imdb.httpx.Client", FakeClient)
+
+    provider = PublicIMDbProvider()
+    assert provider.supports_watchlist is True
+    records = provider.fetch_watchlist("p.u72pgqf6pycm5d3rpwcgirck2e")
+    assert len(calls) == 3
+    assert len(records) == 2
+    assert records[0].imdb_id == "tt0035093"
+    assert records[0].runtime_minutes == 134
+    assert records[0].genres == ["Drama", "War"]
+    assert records[0].added_at is not None
+    assert records[1].imdb_id == "tt0075404"
+
+
+def test_full_and_watchlist_sync(db_session):
+    db_session.add(AppSettings(id=1, imdb_profile_url="https://www.imdb.com/user/ur153430170/"))
+    db_session.commit()
+
+    class MockDualProvider(IMDbProvider):
+        supports_watchlist = True
+
+        def fetch_ratings(self, user_id: str) -> list[NormalizedTitleRecord]:
+            return [
+                NormalizedTitleRecord(
+                    imdb_id="tt0111161",
+                    title="The Shawshank Redemption",
+                    release_year=1994,
+                    media_type="movie",
+                    user_rating=10,
+                )
+            ]
+
+        def fetch_watchlist(self, user_id: str) -> list[NormalizedTitleRecord]:
+            return [
+                NormalizedTitleRecord(
+                    imdb_id="tt0035093",
+                    title="Mrs. Miniver",
+                    release_year=1942,
+                    media_type="movie",
+                )
+            ]
+
+    full_hist = run_imdb_sync(db_session, provider=MockDualProvider(), sync_type="full")
+    assert full_hist.status == "completed"
+    assert full_hist.items_found == 2
+    assert full_hist.items_added == 2
+    assert db_session.query(WatchlistEntry).count() == 1
+
+    # Watchlist-only sync removes missing watchlist items without touching ratings
+    class MockWatchlistShrink(MockDualProvider):
+        def fetch_watchlist(self, user_id: str) -> list[NormalizedTitleRecord]:
+            return []
+
+    wl_hist = run_imdb_sync(db_session, provider=MockWatchlistShrink(), sync_type="watchlist")
+    assert wl_hist.status == "completed"
+    assert wl_hist.items_removed == 1
+    assert db_session.query(WatchlistEntry).count() == 0
+    assert db_session.query(Movie).filter_by(imdb_id="tt0111161").one().user_rating.rating == 10
+
+
+def test_watchlist_does_not_affect_analytics_and_library_counts(client, db_session):
+    from app.services.analytics_service import get_genre_stats, get_overview
+
+    import_csv_data(db_session, SAMPLE_RATINGS_CSV, dataset_type="ratings", mode="merge")
+    before_ov = get_overview(db_session)
+    before_genres = {g.genre: g.count for g in get_genre_stats(db_session, limit=50)}
+
+    # Add an unrated watchlist-only title with a unique genre
+    import_csv_data(
+        db_session,
+        "Const,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Created\n"
+        "tt9990001,Watchlist Only Film,https://www.imdb.com/title/tt9990001/,movie,8.0,110,2024,\"Western, Drama\",500,2024-01-01\n",
+        dataset_type="watchlist",
+        mode="merge",
+    )
+
+    after_ov = get_overview(db_session)
+    after_genres = {g.genre: g.count for g in get_genre_stats(db_session, limit=50)}
+
+    assert after_ov.total_watchlist == 1
+    assert after_ov.total_rated == before_ov.total_rated
+    assert after_ov.total_movies == before_ov.total_movies
+    assert after_ov.total_series == before_ov.total_series
+    assert after_genres == before_genres
+
+    counts_resp = client.get("/api/movies/counts")
+    assert counts_resp.status_code == 200
+    assert counts_resp.json() == {
+        "all": 4,
+        "movies": 3,
+        "tv_series": 1,
+        "video_game": 0,
+        "rated": 3,
+        "watchlist": 1,
+    }

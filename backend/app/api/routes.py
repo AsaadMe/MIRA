@@ -31,6 +31,7 @@ from app.schemas import (
     IMDbSearchResult,
     JobAccepted,
     JobOut,
+    LibraryCounts,
     MovieDetail,
     MovieSummary,
     PaginatedMovies,
@@ -154,6 +155,18 @@ def list_movies(
     )
 
 
+@router.get("/movies/counts", response_model=LibraryCounts)
+def get_library_counts(db: Session = Depends(get_db)):
+    return LibraryCounts(
+        all=db.scalar(select(func.count(Movie.id))) or 0,
+        movies=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "movie")) or 0,
+        tv_series=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "tv_series")) or 0,
+        video_game=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "video_game")) or 0,
+        rated=db.scalar(select(func.count(UserRating.id))) or 0,
+        watchlist=db.scalar(select(func.count(WatchlistEntry.id))) or 0,
+    )
+
+
 @router.get("/movies/{movie_id}", response_model=MovieDetail)
 def get_movie(movie_id: int, db: Session = Depends(get_db)):
     movie = db.get(Movie, movie_id)
@@ -183,7 +196,7 @@ def imdb_search(q: str = Query(min_length=2, max_length=120)):
 
 @router.post("/sync/imdb", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)
 def trigger_imdb_sync(
-    sync_type: str = Query(default="ratings", pattern="^(full|ratings|watchlist)$"),
+    sync_type: str = Query(default="full", pattern="^(full|ratings|watchlist)$"),
     db: Session = Depends(get_db),
 ):
     active = db.scalar(

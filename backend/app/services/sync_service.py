@@ -275,7 +275,7 @@ def enrich_missing_directors(db: Session, limit: int = 3000) -> dict[str, int]:
 def run_imdb_sync(
     db: Session,
     provider: IMDbProvider | None = None,
-    sync_type: str = "ratings",
+    sync_type: str = "full",
 ) -> SyncHistory:
     """Execute IMDb sync via provider and record SyncHistory safely."""
     provider = provider or PublicIMDbProvider()

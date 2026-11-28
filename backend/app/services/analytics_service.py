@@ -14,11 +14,19 @@ logger = logging.getLogger(__name__)
 
 
 def get_overview(db: Session) -> AnalyticsOverview:
-    total_titles = db.scalar(select(func.count(Movie.id))) or 0
     total_rated = db.scalar(select(func.count(UserRating.id))) or 0
     total_watchlist = db.scalar(select(func.count(WatchlistEntry.id))) or 0
-    total_movies = db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "movie")) or 0
-    total_series = db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "tv_series")) or 0
+    rated_by_type = dict(
+        db.execute(
+            select(Movie.media_type, func.count(Movie.id))
+            .join(UserRating, UserRating.movie_id == Movie.id)
+            .where(Movie.media_type.in_(["movie", "tv_series", "video_game"]))
+            .group_by(Movie.media_type)
+        ).all()
+    )
+    total_movies = rated_by_type.get("movie", 0)
+    total_series = rated_by_type.get("tv_series", 0)
+    total_games = rated_by_type.get("video_game", 0)
     avg_user = db.scalar(select(func.avg(UserRating.rating)))
     avg_imdb = db.scalar(
         select(func.avg(Movie.imdb_rating))
@@ -35,11 +43,12 @@ def get_overview(db: Session) -> AnalyticsOverview:
     )
 
     return AnalyticsOverview(
-        total_titles=total_titles,
+        total_titles=total_rated,
         total_rated=total_rated,
         total_watchlist=total_watchlist,
         total_movies=total_movies,
         total_series=total_series,
+        total_games=total_games,
         avg_user_rating=round(float(avg_user), 2) if avg_user is not None else None,
         avg_imdb_rating=round(float(avg_imdb), 2) if avg_imdb is not None else None,
         total_runtime_minutes=int(total_runtime),
@@ -62,7 +71,7 @@ def get_genre_stats(db: Session, limit: int = 12) -> list[GenreStat]:
             func.avg(UserRating.rating),
         )
         .join(MovieGenre, MovieGenre.genre_id == Genre.id)
-        .outerjoin(UserRating, UserRating.movie_id == MovieGenre.movie_id)
+        .join(UserRating, UserRating.movie_id == MovieGenre.movie_id)
         .group_by(Genre.name)
         .order_by(func.count(MovieGenre.movie_id).desc())
         .limit(limit)

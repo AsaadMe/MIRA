@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -11,6 +11,8 @@ import {
   Star,
   Tv,
 } from "lucide-react";
+import { api } from "./api";
+import type { LibraryCounts } from "./types";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ImportExportPage } from "./pages/ImportExportPage";
 import { JobsSyncPage } from "./pages/JobsSyncPage";
@@ -44,6 +46,33 @@ const NAV: { id: Route; label: string; icon: React.ComponentType<{ className?: s
 
 export default function App() {
   const [route, setRoute] = useState<Route>("dashboard");
+  const [counts, setCounts] = useState<LibraryCounts | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadCounts = () => {
+      api
+        .getLibraryCounts()
+        .then((c) => {
+          if (active) setCounts(c);
+        })
+        .catch(() => {});
+    };
+    loadCounts();
+    const timer = setInterval(loadCounts, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [route]);
+
+  const countForRoute = (id: Route): number | undefined => {
+    if (!counts) return undefined;
+    if (id === "all" || id === "movies" || id === "tv_series" || id === "video_game" || id === "rated" || id === "watchlist") {
+      return counts[id];
+    }
+    return undefined;
+  };
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-stone-100">
@@ -61,6 +90,7 @@ export default function App() {
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = route === item.id;
+            const count = countForRoute(item.id);
             return (
               <button
                 key={item.id}
@@ -71,8 +101,17 @@ export default function App() {
                     : "text-stone-300 hover:bg-slate-800/70 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+                {count !== undefined && (
+                  <span
+                    className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                      active ? "bg-amber-500/20 text-amber-200" : "bg-slate-800/90 text-stone-200"
+                    }`}
+                  >
+                    {count.toLocaleString()}
+                  </span>
+                )}
               </button>
             );
           })}

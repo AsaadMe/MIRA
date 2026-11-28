@@ -1,15 +1,36 @@
 # MIRA — Media Insights, Ratings & Analytics
 
-A lightweight, self-hosted personal movie & TV library and analytics platform built with **FastAPI, PostgreSQL, Redis + RQ workers, React + TypeScript, Nginx, and Docker Compose**.
+> Self-hosted personal movie, TV & game library, IMDb sync engine, and analytics dashboard.
+
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL%2016-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis%20%2B%20RQ-DC382D?style=flat-square&logo=redis&logoColor=white)
+![React](https://img.shields.io/badge/React%20%2B%20TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+---
+
+## Highlights
+
+- **IMDb Sync**: Syncs both **Ratings** and **Watchlist** from your public IMDb profile (`p....` or `ur...`), with automatic daily scheduling or on-demand sync via incremental diff/merge.
+- **Rich Analytics**: Precomputed dashboard metrics, rating distributions, genre breakdowns, timelines, and extreme-rating insights.
+- **Lazy Poster Caching & Directors**: Posters load on demand into `mira_posters` without slowing down imports; missing directors enrich asynchronously via Wikidata SPARQL.
+- **CSV & JSON Workflows**: Full **Merge** / **Replace** CSV imports and JSON/CSV library backups.
+
+---
 
 ## Architecture
 
-- **Nginx (`nginx`)**: Sole public entry point (`http://localhost:8080`), routing `/api/*` and `/health` to FastAPI and `/*` to the React SPA.
-- **Frontend (`frontend`)**: Multi-stage Node + unprivileged Nginx container serving the React + Tailwind + Recharts UI with selectable dark themes (*Film Noir*, *Prussian*, *Sandstone*).
-- **API (`api`)**: FastAPI + SQLAlchemy 2.x + Alembic migrations + lazy on-demand poster caching + Prometheus `/metrics`.
-- **Worker (`worker`)**: RQ worker sharing the backend codebase (`app.worker`) for async IMDb GraphQL syncs, CSV/JSON imports, exports, and Wikidata director enrichment.
-- **Scheduler (`scheduler`)**: Lightweight loop (`app.scheduler`) polling `app_settings` to enqueue periodic IMDb ratings sync jobs with a 1-hour retry cooldown.
-- **PostgreSQL 16 (`postgres`) & Redis 7 (`redis`)**: Isolated on an internal-only `backend_net` network with persistent named volumes (`postgres_data`, `redis_data`, `mira_uploads`, `mira_exports`, `mira_posters`).
+| Service | Role |
+| :--- | :--- |
+| `nginx` | Sole public entrypoint (`http://localhost:8080`), routing `/api/*` and `/health` to FastAPI and `/*` to React. |
+| `frontend` | React + TypeScript + Tailwind + Recharts SPA served by unprivileged Nginx. |
+| `api` | FastAPI + SQLAlchemy 2.x + Alembic migrations, lazy poster cache, and Prometheus `/metrics`. |
+| `worker` | RQ background worker (`app.worker`) for IMDb syncs, CSV/JSON imports & exports, and Wikidata enrichment. |
+| `scheduler` | Periodic loop (`app.scheduler`) polling `app_settings` for daily full syncs with a 1-hour retry cooldown. |
+| `postgres` / `redis` | Internal-only (`backend_net`) storage with named volumes (`postgres_data`, `redis_data`, `mira_uploads`, `mira_exports`, `mira_posters`). |
+
+---
 
 ## Quickstart
 
@@ -18,31 +39,27 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Open `http://localhost:8080` in your browser.
+Open **`http://localhost:8080`**.
 
-### Optional Monitoring Profile (Prometheus + Grafana)
+Optional monitoring stack (Prometheus at `:9090`, Grafana at `:3000` with `admin` / `admin`):
 
 ```bash
 docker compose --profile monitoring up -d --build
 ```
 
-- Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3000` (default `admin` / `admin`)
+---
 
-## Syncing & Importing IMDb Data
+## IMDb Sync & Import
 
-### Automatic Daily Ratings Sync (GraphQL)
-1. Open **Settings** in MIRA and paste your **IMDb Profile URL** (e.g. `https://www.imdb.com/user/p....` or `.../ur...`).
-2. Enable **automatic background synchronization** and save.
-3. MIRA's scheduler triggers `task_imdb_sync` (`sync_type="ratings"`), which resolves `p....` profile IDs to `ur...`, paginates through all rated titles via IMDb's public GraphQL endpoint (`https://api.graphql.imdb.com/`), and performs an **incremental diff/merge**—adding new ratings, updating changed ratings, and preserving existing local directors, watchlist entries, and cached posters.
-4. You can also run a manual sync anytime from **Jobs & Sync** → **Trigger IMDb Sync**.
+1. **Configure Settings**: Open **Settings**, paste your **IMDb Profile URL** (e.g. `https://www.imdb.com/user/p....` or `.../ur...`), enable automatic sync if desired, and save.
+2. **Sync Anytime**:
+   - **Jobs & Sync**: Choose **All (Ratings & Watchlist)**, **Ratings Only**, or **Watchlist Only** and click **Trigger IMDb Sync**.
+   - **Ratings / Watchlist Panels**: Use the dedicated **Sync Ratings** or **Sync Watchlist** button directly in each view.
+3. **CSV / JSON Backups**: Upload IMDb CSV exports or JSON backups in **Imports & Exports** using **Merge** or **Replace**.
 
-### Manual CSV / JSON Import (Watchlist & Backups)
-1. Export your **Ratings** or **Watchlist** CSV from IMDb.
-2. Open **Imports & Exports** in MIRA, upload the CSV, and choose **Merge** (default) or **Replace**.
-3. Imports complete immediately after database insertion, refresh analytics, and queue Wikidata director enrichment in the background. Posters are downloaded **lazily on demand** and cached in `mira_posters` when titles are viewed.
+---
 
-## Useful Operations
+## Operations & Docs
 
 ```bash
 docker compose ps

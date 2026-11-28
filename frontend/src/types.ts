@@ -16,6 +16,15 @@ export interface MovieSummary {
   updated_at: string;
 }
 
+export interface LibraryCounts {
+  all: number;
+  movies: number;
+  tv_series: number;
+  video_game: number;
+  rated: number;
+  watchlist: number;
+}
+
 export interface MovieDetail extends MovieSummary {
   original_title: string | null;
   release_date: string | null;
@@ -73,6 +82,7 @@ export interface AnalyticsOverview {
   total_watchlist: number;
   total_movies: number;
   total_series: number;
+  total_games: number;
   avg_user_rating: number | null;
   avg_imdb_rating: number | null;
   total_runtime_minutes: number;

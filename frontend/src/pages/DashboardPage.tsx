@@ -90,7 +90,11 @@ export function DashboardPage() {
   const cards = [
     { label: "Rated Titles", value: overview.total_rated },
     { label: "Watchlist", value: overview.total_watchlist },
-    { label: "Movies / Series", value: `${overview.total_movies} / ${overview.total_series}` },
+    {
+      label: "Movies / Series / Games",
+      value: `${overview.total_movies}/${overview.total_series}/${overview.total_games ?? 0}`,
+      compact: true,
+    },
     { label: "Avg Personal Rating", value: overview.avg_user_rating ?? "—" },
     { label: "Avg IMDb Rating", value: overview.avg_imdb_rating ?? "—" },
     { label: "Watched Runtime", value: `${hours} hrs` },
@@ -123,7 +127,13 @@ export function DashboardPage() {
         {cards.map((c) => (
           <div key={c.label} className="rounded-lg border border-slate-700/70 border-l-2 border-l-amber-400 bg-slate-900 p-4">
             <div className="text-[11px] uppercase tracking-wider text-stone-400">{c.label}</div>
-            <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-400">{c.value}</div>
+            <div
+              className={`mt-1.5 whitespace-nowrap font-mono font-semibold tabular-nums text-amber-400 ${
+                c.compact ? "text-lg xl:text-xl" : "text-2xl"
+              }`}
+            >
+              {c.value}
+            </div>
           </div>
         ))}
       </div>

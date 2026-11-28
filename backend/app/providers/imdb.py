@@ -362,6 +362,39 @@ query UserRatings($userId: ID!, $first: Int!, $after: String) {
 }
 """
 
+WATCHLIST_QUERY = """
+query Watchlist($userId: ID!, $first: Int!, $after: ID) {
+    predefinedList(classType: WATCH_LIST, userId: $userId) {
+        id
+        items(first: $first, after: $after) {
+            total
+            pageInfo {
+                hasNextPage
+                endCursor
+            }
+            edges {
+                node {
+                    createdDate
+                    listItem {
+                        __typename
+                        ... on Title {
+                            id
+                            titleText { text }
+                            titleType { id isEpisode isSeries }
+                            releaseYear { year }
+                            runtime { seconds }
+                            primaryImage { url }
+                            ratingsSummary { aggregateRating }
+                            genres { genres { text } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+"""
+
 
 class IMDbProvider:
     """Abstract interface for IMDb data retrieval."""
@@ -375,12 +408,14 @@ class IMDbProvider:
         raise NotImplementedError
 
 
-def _parse_graphql_rating_edge(edge: dict[str, Any]) -> NormalizedTitleRecord | None:
-    """Convert a single IMDb GraphQL userRatings edge into a NormalizedTitleRecord."""
-    node = (edge or {}).get("node") or {}
-    title_obj = node.get("title") or {}
-    rating_obj = node.get("userRating") or {}
-
+def _parse_graphql_title(
+    title_obj: dict[str, Any],
+    *,
+    user_rating: int | None = None,
+    rated_at: datetime | None = None,
+    added_at: datetime | None = None,
+) -> NormalizedTitleRecord | None:
+    """Convert an IMDb GraphQL Title object into a NormalizedTitleRecord."""
     try:
         imdb_id = validate_imdb_id(title_obj.get("id"))
     except ValueError:
@@ -411,10 +446,6 @@ def _parse_graphql_rating_edge(edge: dict[str, Any]) -> NormalizedTitleRecord | 
         if isinstance(g, dict) and g.get("text") and str(g["text"]).strip()
     ]
 
-    user_rating = _parse_int(rating_obj.get("value"))
-    if user_rating is not None and not (1 <= user_rating <= 10):
-        user_rating = None
-
     poster_url = ((title_obj.get("primaryImage") or {}).get("url") or "").strip() or None
 
     return NormalizedTitleRecord(
@@ -427,14 +458,44 @@ def _parse_graphql_rating_edge(edge: dict[str, Any]) -> NormalizedTitleRecord | 
         genres=genres,
         poster_url=poster_url,
         user_rating=user_rating,
+        rated_at=rated_at,
+        added_at=added_at,
+    )
+
+
+def _parse_graphql_rating_edge(edge: dict[str, Any]) -> NormalizedTitleRecord | None:
+    """Convert a single IMDb GraphQL userRatings edge into a NormalizedTitleRecord."""
+    node = (edge or {}).get("node") or {}
+    title_obj = node.get("title") or {}
+    rating_obj = node.get("userRating") or {}
+
+    user_rating = _parse_int(rating_obj.get("value"))
+    if user_rating is not None and not (1 <= user_rating <= 10):
+        user_rating = None
+
+    return _parse_graphql_title(
+        title_obj,
+        user_rating=user_rating,
         rated_at=_parse_datetime(rating_obj.get("date")),
     )
 
 
-class PublicIMDbProvider(IMDbProvider):
-    """IMDb provider using IMDb's public GraphQL endpoint for user ratings."""
+def _parse_graphql_watchlist_edge(edge: dict[str, Any]) -> NormalizedTitleRecord | None:
+    """Convert a single IMDb GraphQL predefinedList WATCH_LIST edge into a NormalizedTitleRecord."""
+    node = (edge or {}).get("node") or {}
+    list_item = node.get("listItem") or {}
+    if list_item.get("__typename") not in (None, "Title"):
+        return None
+    return _parse_graphql_title(
+        list_item,
+        added_at=_parse_datetime(node.get("createdDate")),
+    )
 
-    supports_watchlist: bool = False
+
+class PublicIMDbProvider(IMDbProvider):
+    """IMDb provider using IMDb's public GraphQL endpoint for user ratings and watchlist."""
+
+    supports_watchlist: bool = True
 
     def __init__(self, timeout_seconds: int | None = None, default_page_size: int = 250) -> None:
         self.timeout = timeout_seconds or get_settings().imdb_sync_timeout_seconds
@@ -491,7 +552,14 @@ class PublicIMDbProvider(IMDbProvider):
             raise IMDbProviderError(f"Could not resolve IMDb profile ID {cleaned!r}.")
         return str(profile["userId"])
 
-    def fetch_ratings(self, user_id: str) -> list[NormalizedTitleRecord]:
+    def _fetch_paginated(
+        self,
+        user_id: str,
+        query: str,
+        extract_connection: Any,
+        parse_edge: Any,
+        empty_error: str,
+    ) -> list[NormalizedTitleRecord]:
         if not user_id or not user_id.strip():
             raise IMDbProviderError("IMDb user ID or profile URL is not configured in Settings.")
 
@@ -509,20 +577,18 @@ class PublicIMDbProvider(IMDbProvider):
                 if after is not None:
                     variables["after"] = after
 
-                data = self._graphql(client, RATINGS_QUERY, variables)
-                ratings = data.get("userRatings")
-                if not isinstance(ratings, dict):
-                    raise IMDbProviderError(
-                        "IMDb returned no userRatings data (profile ratings may be private or unavailable)."
-                    )
+                data = self._graphql(client, query, variables)
+                conn = extract_connection(data)
+                if not isinstance(conn, dict):
+                    raise IMDbProviderError(empty_error)
 
-                edges = ratings.get("edges") or []
+                edges = conn.get("edges") or []
                 for edge in edges:
-                    rec = _parse_graphql_rating_edge(edge)
+                    rec = parse_edge(edge)
                     if rec is not None:
                         deduped[rec.imdb_id] = rec
 
-                page_info = ratings.get("pageInfo") or {}
+                page_info = conn.get("pageInfo") or {}
                 has_next = bool(page_info.get("hasNextPage"))
                 end_cursor = page_info.get("endCursor")
                 if not has_next or not end_cursor or end_cursor == after or not edges:
@@ -531,8 +597,20 @@ class PublicIMDbProvider(IMDbProvider):
 
         return list(deduped.values())
 
+    def fetch_ratings(self, user_id: str) -> list[NormalizedTitleRecord]:
+        return self._fetch_paginated(
+            user_id=user_id,
+            query=RATINGS_QUERY,
+            extract_connection=lambda d: d.get("userRatings"),
+            parse_edge=_parse_graphql_rating_edge,
+            empty_error="IMDb returned no userRatings data (profile ratings may be private or unavailable).",
+        )
+
     def fetch_watchlist(self, user_id: str) -> list[NormalizedTitleRecord]:
-        raise IMDbUnavailableError(
-            "Automatic IMDb watchlist sync is not available; export your Watchlist CSV from IMDb "
-            "and upload it on the Imports & Exports page."
+        return self._fetch_paginated(
+            user_id=user_id,
+            query=WATCHLIST_QUERY,
+            extract_connection=lambda d: (d.get("predefinedList") or {}).get("items"),
+            parse_edge=_parse_graphql_watchlist_edge,
+            empty_error="IMDb returned no watchlist data (profile watchlist may be private or unavailable).",
         )

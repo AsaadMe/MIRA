@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Film, Globe, LayoutGrid, List, Search, Star, X } from "lucide-react";
+import { Bookmark, Film, Globe, LayoutGrid, List, RefreshCw, Search, Star, X } from "lucide-react";
 import { api } from "../api";
 import type { IMDbSearchResult, MovieDetail, MovieSummary } from "../types";
 
@@ -32,6 +32,8 @@ export function LibraryPage({ preset }: Props) {
   const [imdbResults, setImdbResults] = useState<IMDbSearchResult[]>([]);
   const [imdbSearching, setImdbSearching] = useState(false);
   const [brokenPosters, setBrokenPosters] = useState<Set<string>>(new Set());
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
 
   const markBrokenPoster = (imdbId: string) => {
     setBrokenPosters((prev) => {
@@ -50,6 +52,7 @@ export function LibraryPage({ preset }: Props) {
     setSortDir("desc");
     setItems([]);
     setPage(1);
+    setSyncNotice(null);
   }, [preset]);
 
   useEffect(() => {
@@ -145,6 +148,46 @@ export function LibraryPage({ preset }: Props) {
     api.getMovie(id).then(setSelected).catch(() => {});
   };
 
+  const triggerPresetSync = async (syncType: "ratings" | "watchlist") => {
+    setSyncing(true);
+    setSyncNotice({
+      kind: "info",
+      text: `Syncing ${syncType === "watchlist" ? "Watchlist" : "Ratings"} from IMDb...`,
+    });
+    try {
+      const { job_id } = await api.triggerSync(syncType);
+      const deadline = Date.now() + 90_000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const job = await api.getJob(job_id);
+        if (job.status === "completed") {
+          setSyncNotice({
+            kind: "info",
+            text: `${syncType === "watchlist" ? "Watchlist" : "Ratings"} sync completed.`,
+          });
+          setPage(1);
+          fetchLocal(1);
+          return;
+        }
+        if (job.status === "failed") {
+          setSyncNotice({
+            kind: "error",
+            text: job.error_message || "IMDb sync failed.",
+          });
+          return;
+        }
+      }
+      setSyncNotice({
+        kind: "info",
+        text: "Sync is still running in the background. Check Jobs & Sync for status.",
+      });
+    } catch (e: unknown) {
+      setSyncNotice({ kind: "error", text: (e as Error).message });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const titles: Record<Props["preset"], string> = {
     all: "All Titles",
     movies: "Movies",
@@ -165,6 +208,20 @@ export function LibraryPage({ preset }: Props) {
         </div>
 
         <div className="flex items-center gap-2">
+          {(preset === "rated" || preset === "watchlist") && (
+            <button
+              onClick={() => triggerPresetSync(preset === "watchlist" ? "watchlist" : "ratings")}
+              disabled={syncing}
+              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+              {syncing
+                ? "Syncing..."
+                : preset === "watchlist"
+                  ? "Sync Watchlist"
+                  : "Sync Ratings"}
+            </button>
+          )}
           <button
             onClick={() => setViewMode("grid")}
             className={`rounded-lg p-2 ${viewMode === "grid" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
@@ -181,6 +238,18 @@ export function LibraryPage({ preset }: Props) {
           </button>
         </div>
       </div>
+
+      {syncNotice && (
+        <div
+          className={`rounded-lg border px-3 py-2 text-sm ${
+            syncNotice.kind === "error"
+              ? "border-rose-500/40 bg-rose-500/10 text-rose-300"
+              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+          }`}
+        >
+          {syncNotice.text}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3">
         <div className="relative min-w-[220px] flex-1">

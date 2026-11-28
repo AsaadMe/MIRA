@@ -6,6 +6,7 @@ import type { JobOut, SyncHistoryOut } from "../types";
 export function JobsSyncPage() {
   const [jobs, setJobs] = useState<JobOut[]>([]);
   const [syncs, setSyncs] = useState<SyncHistoryOut[]>([]);
+  const [syncType, setSyncType] = useState<"full" | "ratings" | "watchlist">("full");
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
@@ -26,7 +27,7 @@ export function JobsSyncPage() {
   const triggerSync = async () => {
     setError(null);
     try {
-      await api.triggerSync("ratings");
+      await api.triggerSync(syncType);
       load();
     } catch (e: unknown) {
       setError((e as Error).message);
@@ -57,13 +58,23 @@ export function JobsSyncPage() {
           <h1 className="text-2xl font-bold text-white">Background Jobs & Sync History</h1>
           <p className="text-sm text-slate-400">Live status of RQ worker tasks and IMDb synchronizations</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={triggerPosters}
             className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-700"
           >
             Fetch Posters &amp; Directors
           </button>
+          <select
+            aria-label="Sync scope"
+            value={syncType}
+            onChange={(e) => setSyncType(e.target.value as "full" | "ratings" | "watchlist")}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+          >
+            <option value="full">All (Ratings &amp; Watchlist)</option>
+            <option value="ratings">Ratings Only</option>
+            <option value="watchlist">Watchlist Only</option>
+          </select>
           <button
             onClick={triggerSync}
             className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-amber-400"
