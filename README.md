@@ -96,3 +96,7 @@ docker compose logs -f api worker scheduler
 docker compose exec -T api pytest -v
 docker compose exec -T api ruff check --no-cache app tests
 ```
+
+- Guide: [docs/guide.md](docs/guide.md)
+- API reference: [docs/api-reference.md](docs/api-reference.md)
+- Architecture notes: [docs/architecture.md](docs/architecture.md)
