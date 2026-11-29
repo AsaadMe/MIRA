@@ -156,13 +156,13 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5">
-            <Calendar className="h-4 w-4 text-amber-400" />
+          <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5">
+            <Calendar className="h-4 w-4 shrink-0 text-amber-400" />
             <select
               aria-label="Year in Review"
               value={selectedYear ?? "all"}
               onChange={(e) => setSelectedYear(e.target.value === "all" ? null : Number(e.target.value))}
-              className="bg-transparent text-sm text-slate-100 focus:outline-none"
+              className="bg-transparent text-sm font-medium text-slate-100 focus:outline-none"
             >
               <option value="all" className="bg-slate-900">
                 All-Time
@@ -177,7 +177,7 @@ export function DashboardPage() {
           <button
             disabled={refreshing}
             onClick={handleRefresh}
-            className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+            className="flex h-9 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Refreshing..." : "Refresh Analytics"}

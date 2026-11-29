@@ -2,7 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Bauhaus (Default): Strict 0px modernist grid, primary yellow/red/blue & hard geometric shadows */
 :root,
+[data-theme="bauhaus"] {
+  --mira-bg: 18 19 22;
+  --mira-surface: 27 29 34;
+  --mira-elevated: 37 40 48;
+  --mira-border: 88 94 108;
+  --mira-accent: 234 179 8;
+  --mira-secondary: 220 38 38;
+}
+
+[data-theme="bauhaus"] {
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}
+
+[data-theme="bauhaus"] body {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+[data-theme="bauhaus"] h1,
+[data-theme="bauhaus"] h2 {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+[data-theme="bauhaus"] .rounded-2xl,
+[data-theme="bauhaus"] .rounded-xl,
+[data-theme="bauhaus"] .rounded-lg,
+[data-theme="bauhaus"] .rounded-md {
+  border-radius: 0px;
+}
+
+[data-theme="bauhaus"] .rounded-2xl,
+[data-theme="bauhaus"] .rounded-xl {
+  border-width: 2px;
+  box-shadow: 4px 4px 0 rgba(234, 179, 8, 0.22);
+}
+
 [data-theme="noir"] {
   /* Warm Film Noir: Obsidian Charcoal + Burgundy + Shallow Yellow */
   --mira-bg: 17 16 15;
@@ -31,4 +71,131 @@
   --mira-border: 82 88 97;
   --mira-accent: 223 208 184;
   --mira-secondary: 148 137 121;
+}
+
+/* Aurora: Iridescent northern-lights gradients, glassmorphism blur & pill softness */
+[data-theme="aurora"] {
+  --mira-bg: 7 11 24;
+  --mira-surface: 16 23 43;
+  --mira-elevated: 24 34 61;
+  --mira-border: 48 67 112;
+  --mira-accent: 78 230 200;
+  --mira-secondary: 139 92 246;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+[data-theme="aurora"] body {
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(78, 230, 200, 0.16), transparent 42%),
+    radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.18), transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(56, 189, 248, 0.12), transparent 50%);
+  background-attachment: fixed;
+}
+
+[data-theme="aurora"] .rounded-2xl,
+[data-theme="aurora"] .rounded-xl {
+  border-radius: 18px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px -12px rgba(78, 230, 200, 0.15);
+}
+
+[data-theme="aurora"] button.rounded-lg {
+  border-radius: 9999px;
+}
+
+/* Art Deco: 1920s Gatsby gold, emerald jewel tones, sharp angular geometry */
+[data-theme="artdeco"] {
+  --mira-bg: 9 13 12;
+  --mira-surface: 17 24 23;
+  --mira-elevated: 24 35 33;
+  --mira-border: 184 148 70;
+  --mira-accent: 232 196 104;
+  --mira-secondary: 16 185 129;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}
+
+[data-theme="artdeco"] body {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(232, 196, 104, 0.03) 0px,
+      rgba(232, 196, 104, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    radial-gradient(circle at 50% 0%, rgba(232, 196, 104, 0.09), transparent 55%);
+  background-attachment: fixed;
+}
+
+[data-theme="artdeco"] h1,
+[data-theme="artdeco"] h2 {
+  font-family: "Cinzel", Georgia, serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+[data-theme="artdeco"] .rounded-2xl,
+[data-theme="artdeco"] .rounded-xl,
+[data-theme="artdeco"] .rounded-lg,
+[data-theme="artdeco"] .rounded-md {
+  border-radius: 0px;
+}
+
+[data-theme="artdeco"] .rounded-2xl,
+[data-theme="artdeco"] .rounded-xl {
+  box-shadow:
+    inset 0 1px 0 rgba(232, 196, 104, 0.25),
+    0 0 0 1px rgba(232, 196, 104, 0.12);
+}
+
+/* Daylight (Light Theme): Clean light canvas, crisp white cards, readable slate typography */
+[data-theme="light"] {
+  color-scheme: light;
+  --mira-bg: 244 246 249;
+  --mira-surface: 255 255 255;
+  --mira-elevated: 232 237 244;
+  --mira-border: 203 213 225;
+  --mira-accent: 217 119 6;
+  --mira-secondary: 2 132 199;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+[data-theme="light"] body {
+  color: rgb(15 23 42);
+}
+
+[data-theme="light"] .text-white,
+[data-theme="light"] .text-slate-100,
+[data-theme="light"] .text-stone-100 {
+  color: rgb(15 23 42);
+}
+
+[data-theme="light"] .text-slate-200,
+[data-theme="light"] .text-stone-200 {
+  color: rgb(30 41 59);
+}
+
+[data-theme="light"] .text-slate-300,
+[data-theme="light"] .text-stone-300 {
+  color: rgb(51 65 85);
+}
+
+[data-theme="light"] .text-slate-400,
+[data-theme="light"] .text-stone-400,
+[data-theme="light"] .text-slate-500 {
+  color: rgb(100 116 139);
+}
+
+[data-theme="light"] .text-slate-950 {
+  color: rgb(255 255 255);
+}
+
+[data-theme="light"] .text-amber-300,
+[data-theme="light"] .text-amber-400 {
+  color: rgb(180 83 9);
+}
+
+[data-theme="light"] .text-emerald-200,
+[data-theme="light"] .text-emerald-300 {
+  color: rgb(4 120 87);
 }

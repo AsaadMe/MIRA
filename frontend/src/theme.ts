@@ -1,4 +1,11 @@
-export type ThemeId = "noir" | "prussian" | "sandstone";
+export type ThemeId =
+  | "bauhaus"
+  | "noir"
+  | "prussian"
+  | "sandstone"
+  | "aurora"
+  | "artdeco"
+  | "light";
 
 export interface ThemeOption {
   id: ThemeId;
@@ -12,6 +19,16 @@ export interface ThemeOption {
 }
 
 export const THEMES: ThemeOption[] = [
+  {
+    id: "bauhaus",
+    name: "Bauhaus",
+    description: "0px modernist geometry, primary red-blue-yellow & grid",
+    swatches: ["#121316", "#dc2626", "#eab308"],
+    chartPrimary: "#eab308",
+    chartSecondary: "#dc2626",
+    chartTertiary: "#2563eb",
+    tooltipBg: "#1b1d22",
+  },
   {
     id: "noir",
     name: "Film Noir",
@@ -42,14 +59,44 @@ export const THEMES: ThemeOption[] = [
     chartTertiary: "#cbd5e1",
     tooltipBg: "#2d333b",
   },
+  {
+    id: "aurora",
+    name: "Aurora",
+    description: "Iridescent northern lights, glass blur & soft glows",
+    swatches: ["#070b18", "#8b5cf6", "#4ee6c8"],
+    chartPrimary: "#4ee6c8",
+    chartSecondary: "#8b5cf6",
+    chartTertiary: "#38bdf8",
+    tooltipBg: "#10172b",
+  },
+  {
+    id: "artdeco",
+    name: "Art Deco",
+    description: "1920s geometric gold, emerald jewel tones & sharp lines",
+    swatches: ["#090d0c", "#10b981", "#e8c468"],
+    chartPrimary: "#e8c468",
+    chartSecondary: "#10b981",
+    chartTertiary: "#f59e0b",
+    tooltipBg: "#111817",
+  },
+  {
+    id: "light",
+    name: "Daylight",
+    description: "Crisp light canvas, white cards, warm amber & sky accents",
+    swatches: ["#f8fafc", "#0284c7", "#f59e0b"],
+    chartPrimary: "#d97706",
+    chartSecondary: "#0284c7",
+    chartTertiary: "#7c3aed",
+    tooltipBg: "#ffffff",
+  },
 ];
 
 const STORAGE_KEY = "mira_theme";
 
 export function getSavedTheme(): ThemeId {
-  const val = localStorage.getItem(STORAGE_KEY);
-  if (val === "noir" || val === "prussian" || val === "sandstone") return val;
-  return "noir";
+  const val = localStorage.getItem(STORAGE_KEY) as ThemeId | null;
+  if (val && THEMES.some((t) => t.id === val)) return val;
+  return "bauhaus";
 }
 
 export function getThemeOption(id: ThemeId): ThemeOption {
