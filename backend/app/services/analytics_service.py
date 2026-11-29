@@ -603,7 +603,7 @@ def get_activity_calendar(db: Session, year: int | None = None) -> dict:
             "count": len(dow_ratings[i]),
             "avg_rating": round(mean(dow_ratings[i]), 2) if dow_ratings[i] else None,
         }
-        for i in range(7)
+        for i in (5, 6, 0, 1, 2, 3, 4)
     ]
 
     return {

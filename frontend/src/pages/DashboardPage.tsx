@@ -192,7 +192,7 @@ export function DashboardPage() {
             <h2 className="text-base font-bold uppercase tracking-wider text-amber-300">
               {yearSummary.year} Year in Review
             </h2>
-            <span className="text-xs text-slate-300">
+            <span className="text-sm text-slate-300">
               {yearSummary.total_rated} titles rated • {yearSummary.total_hours ?? 0} hrs watched • avg{" "}
               {yearSummary.avg_user_rating ?? "—"}
             </span>
@@ -200,7 +200,7 @@ export function DashboardPage() {
           <div className="grid gap-3 lg:grid-cols-2">
             {yearSummary.top_rated && yearSummary.top_rated.length > 0 && (
               <div className="rounded-lg border border-emerald-500/30 bg-slate-950/60 p-3.5">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
                   3 Best Rated in {yearSummary.year}
                 </div>
                 <div className="space-y-2">
@@ -225,9 +225,9 @@ export function DashboardPage() {
                         <div className="truncate text-sm font-medium text-white">
                           {item.title} {item.release_year ? `(${item.release_year})` : ""}
                         </div>
-                        <div className="text-xs text-slate-400">{item.rated_at ?? ""}</div>
+                        <div className="text-sm text-slate-400">{item.rated_at ?? ""}</div>
                       </div>
-                      <span className="shrink-0 rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                      <span className="shrink-0 rounded bg-emerald-500/15 px-2 py-0.5 text-sm font-semibold text-emerald-300">
                         ★ {item.rating}/10
                       </span>
                     </div>
@@ -237,7 +237,7 @@ export function DashboardPage() {
             )}
             {yearSummary.worst_rated && yearSummary.worst_rated.length > 0 && (
               <div className="rounded-lg border border-rose-500/30 bg-slate-950/60 p-3.5">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
                   3 Worst Rated in {yearSummary.year}
                 </div>
                 <div className="space-y-2">
@@ -262,9 +262,9 @@ export function DashboardPage() {
                         <div className="truncate text-sm font-medium text-white">
                           {item.title} {item.release_year ? `(${item.release_year})` : ""}
                         </div>
-                        <div className="text-xs text-slate-400">{item.rated_at ?? ""}</div>
+                        <div className="text-sm text-slate-400">{item.rated_at ?? ""}</div>
                       </div>
-                      <span className="shrink-0 rounded bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-300">
+                      <span className="shrink-0 rounded bg-rose-500/15 px-2 py-0.5 text-sm font-semibold text-rose-300">
                         ★ {item.rating}/10
                       </span>
                     </div>
@@ -276,10 +276,10 @@ export function DashboardPage() {
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {yearSummary.top_genres && yearSummary.top_genres.length > 0 && (
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                <div className="text-[11px] uppercase tracking-wider text-slate-400">Top Genres</div>
+                <div className="text-xs uppercase tracking-wider text-slate-400">Top Genres</div>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {yearSummary.top_genres.slice(0, 5).map((g) => (
-                    <span key={g.name} className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-200">
+                    <span key={g.name} className="rounded bg-slate-800 px-2 py-0.5 text-sm text-slate-200">
                       {g.name} ({g.count})
                     </span>
                   ))}
@@ -288,10 +288,10 @@ export function DashboardPage() {
             )}
             {yearSummary.top_directors && yearSummary.top_directors.length > 0 && (
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                <div className="text-[11px] uppercase tracking-wider text-slate-400">Top Directors</div>
+                <div className="text-xs uppercase tracking-wider text-slate-400">Top Directors</div>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {yearSummary.top_directors.slice(0, 4).map((d) => (
-                    <span key={d.name} className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-200">
+                    <span key={d.name} className="rounded bg-slate-800 px-2 py-0.5 text-sm text-slate-200">
                       {d.name} ({d.count})
                     </span>
                   ))}
@@ -306,7 +306,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => (
           <div key={c.label} className="rounded-lg border border-slate-700/70 border-l-2 border-l-amber-400 bg-slate-900 p-4">
-            <div className="text-[11px] uppercase tracking-wider text-stone-400">{c.label}</div>
+            <div className="text-xs uppercase tracking-wider text-stone-400">{c.label}</div>
             <div
               className={`mt-1.5 whitespace-nowrap font-mono font-semibold tabular-nums text-amber-400 ${
                 c.compact ? "text-lg xl:text-xl" : "text-2xl"
@@ -321,7 +321,7 @@ export function DashboardPage() {
       {/* Existing 3 Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+          <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
             Personal Rating Distribution (1–10)
           </h2>
           <div className="h-64">
@@ -338,7 +338,7 @@ export function DashboardPage() {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+          <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
             Top Genres
           </h2>
           <div style={{ height: Math.max(260, genres.length * 28) }}>
@@ -352,7 +352,7 @@ export function DashboardPage() {
                   stroke="#94a3b8"
                   width={115}
                   interval={0}
-                  tick={{ fontSize: 12 }}
+                  tick={{ fontSize: 13 }}
                 />
                 <Tooltip contentStyle={{ backgroundColor: theme.tooltipBg, borderColor: "#334155" }} />
                 <Bar dataKey="count" fill={theme.chartSecondary} radius={[0, 4, 4, 0]} />
@@ -363,7 +363,7 @@ export function DashboardPage() {
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+        <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
           Ratings Over Time
         </h2>
         {timeline.length === 0 ? (
@@ -390,10 +390,10 @@ export function DashboardPage() {
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              <h2 className="text-base font-semibold uppercase tracking-wider text-slate-300">
                 Rating Activity Calendar ({activityCal.start_date} → {activityCal.end_date})
               </h2>
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-slate-400">
                 <span>Less</span>
                 <span className="h-2.5 w-2.5 rounded-sm bg-slate-800/80" />
                 <span className="h-2.5 w-2.5 rounded-sm bg-amber-500/35" />
@@ -403,7 +403,7 @@ export function DashboardPage() {
               </div>
             </div>
             <div className="flex items-stretch gap-2">
-              <div className="grid shrink-0 grid-rows-7 gap-[2px] text-[10px] leading-none text-slate-400">
+              <div className="grid shrink-0 grid-rows-7 gap-[2px] text-[11px] leading-none text-slate-400">
                 {["Sat", "", "Mon", "", "Wed", "", "Fri"].map((label, idx) => (
                   <div key={idx} className="flex items-center justify-end pr-1">
                     {label}
@@ -434,14 +434,14 @@ export function DashboardPage() {
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+            <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-slate-300">
               By Day of Week
             </h2>
             <div className="h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={activityCal.day_of_week}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="day" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="day" stroke="#94a3b8" tick={{ fontSize: 12 }} />
                   <YAxis stroke="#94a3b8" allowDecimals={false} width={32} />
                   <Tooltip contentStyle={{ backgroundColor: theme.tooltipBg, borderColor: "#334155" }} />
                   <Bar dataKey="count" fill={theme.chartPrimary} radius={[4, 4, 0, 0]} />
@@ -458,7 +458,7 @@ export function DashboardPage() {
           {/* 17. Personal Taste Profile */}
           {insights.taste_profile && insights.taste_profile.length > 0 && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-amber-300">
+              <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-amber-300">
                 Personal Taste Profile &amp; Trivia
               </h2>
               <ul className="grid gap-2 text-sm text-slate-200 sm:grid-cols-2">
@@ -474,7 +474,7 @@ export function DashboardPage() {
           {/* 1 & 2. Rating Statistics & Distribution Share */}
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-              <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+              <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
                 Descriptive Rating Statistics
               </h2>
               <div className="grid grid-cols-3 gap-3 text-sm">
@@ -490,13 +490,13 @@ export function DashboardPage() {
                   ["Skewness", insights.stats.skewness ?? "—"],
                 ].map(([k, v]) => (
                   <div key={String(k)} className="rounded-lg bg-slate-950/70 p-3">
-                    <div className="text-xs text-slate-400">{k}</div>
+                    <div className="text-sm text-slate-400">{k}</div>
                     <div className="mt-1 font-semibold text-white">{v}</div>
                   </div>
                 ))}
               </div>
               {insights.distribution_summary && (
-                <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-300">
+                <div className="mt-4 flex flex-wrap gap-3 text-sm text-slate-300">
                   <span>
                     Most frequent: <strong className="text-amber-400">{insights.distribution_summary.most_frequent.rating}/10</strong> ({insights.distribution_summary.most_frequent.pct}%)
                   </span>
@@ -515,7 +515,7 @@ export function DashboardPage() {
             {/* 3 & 15. You vs IMDb */}
             {insights.imdb_comparison && (
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
                   You vs. IMDb &amp; Polarization
                 </h2>
                 <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -528,13 +528,13 @@ export function DashboardPage() {
                     ["Middle Ratings (5–7)", `${insights.distribution_summary?.mid_pct ?? 0}%`],
                   ].map(([k, v]) => (
                     <div key={String(k)} className="rounded-lg bg-slate-950/70 p-3">
-                      <div className="text-xs text-slate-400">{k}</div>
+                      <div className="text-sm text-slate-400">{k}</div>
                       <div className="mt-1 font-semibold text-sky-400">{v}</div>
                     </div>
                   ))}
                 </div>
                 {insights.distribution && (
-                  <div className="mt-4 flex flex-wrap gap-1.5 text-xs">
+                  <div className="mt-4 flex flex-wrap gap-1.5 text-sm">
                     {insights.distribution.map((d) => (
                       <span key={d.rating} className="rounded bg-slate-950 px-2 py-1 text-slate-300">
                         {d.rating}★: <strong>{d.count}</strong> ({d.pct}%)
@@ -550,14 +550,14 @@ export function DashboardPage() {
           {insights.imdb_comparison && (
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-emerald-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-emerald-300">
                   You Loved, IMDb Rated Lower
                 </h2>
                 <div className="space-y-2 text-sm">
                   {insights.imdb_comparison.biggest_loves.map((m) => (
                     <div key={m.imdb_id} className="flex items-center justify-between rounded-lg bg-slate-950/60 px-3 py-2">
                       <span className="truncate pr-2 text-slate-200">{m.title} ({m.release_year ?? "—"})</span>
-                      <span className="shrink-0 text-xs text-emerald-400">
+                      <span className="shrink-0 text-sm text-emerald-400">
                         You {m.user_rating} vs IMDb {m.imdb_rating} (+{m.diff})
                       </span>
                     </div>
@@ -566,14 +566,14 @@ export function DashboardPage() {
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-rose-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-rose-300">
                   You Disliked, IMDb Rated Higher
                 </h2>
                 <div className="space-y-2 text-sm">
                   {insights.imdb_comparison.biggest_hates.map((m) => (
                     <div key={m.imdb_id} className="flex items-center justify-between rounded-lg bg-slate-950/60 px-3 py-2">
                       <span className="truncate pr-2 text-slate-200">{m.title} ({m.release_year ?? "—"})</span>
-                      <span className="shrink-0 text-xs text-rose-400">
+                      <span className="shrink-0 text-sm text-rose-400">
                         You {m.user_rating} vs IMDb {m.imdb_rating} ({m.diff})
                       </span>
                     </div>
@@ -587,7 +587,7 @@ export function DashboardPage() {
           {insights.activity && (
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Rating Activity &amp; Evolution
                 </h2>
                 <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -600,15 +600,15 @@ export function DashboardPage() {
                     ["Last 25% Avg", insights.activity.last_25_avg ?? "—"],
                   ].map(([k, v]) => (
                     <div key={String(k)} className="rounded-lg bg-slate-950/70 p-3">
-                      <div className="text-xs text-slate-400">{k}</div>
+                      <div className="text-sm text-slate-400">{k}</div>
                       <div className="mt-1 font-semibold text-purple-300">{v}</div>
                     </div>
                   ))}
                 </div>
                 {insights.activity.busiest_days.length > 0 && (
                   <div className="mt-4">
-                    <div className="mb-2 text-xs uppercase text-slate-400">Busiest Rating Days</div>
-                    <div className="flex flex-wrap gap-2 text-xs">
+                    <div className="mb-2 text-sm uppercase text-slate-400">Busiest Rating Days</div>
+                    <div className="flex flex-wrap gap-2 text-sm">
                       {insights.activity.busiest_days.map((d) => (
                         <span key={d.date} className="rounded bg-slate-950 px-2.5 py-1 text-slate-200">
                           {d.date}: <strong>{d.count}</strong> ratings
@@ -620,7 +620,7 @@ export function DashboardPage() {
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-4 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Average Rating &amp; Volume by Year
                 </h2>
                 <div className="h-56">
@@ -642,10 +642,10 @@ export function DashboardPage() {
           {insights.decades_and_age && (
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="text-base font-semibold uppercase tracking-wider text-slate-300">
                   Release Decade &amp; Movie Age Analysis
                 </h2>
-                <div className="flex flex-wrap gap-3 text-xs text-slate-300">
+                <div className="flex flex-wrap gap-3 text-sm text-slate-300">
                   <span>Pre-2000 avg: <strong>{insights.decades_and_age.pre_2000_avg ?? "—"}</strong></span>
                   <span>2000+ avg: <strong>{insights.decades_and_age.post_2000_avg ?? "—"}</strong></span>
                   <span>Age–Rating r: <strong>{insights.decades_and_age.age_rating_corr ?? "—"}</strong></span>
@@ -671,13 +671,13 @@ export function DashboardPage() {
           {insights.genres && (
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Favorite vs. Least Favorite Genres (min {insights.genres.min_sample_size} titles)
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <div className="mb-2 text-xs text-emerald-400">Highest Rated</div>
-                    <div className="space-y-1.5 text-xs">
+                    <div className="mb-2 text-sm text-emerald-400">Highest Rated</div>
+                    <div className="space-y-1.5 text-sm">
                       {insights.genres.favorites.map((g) => (
                         <div key={g.genre} className="flex justify-between rounded bg-slate-950/70 px-2.5 py-1.5">
                           <span>{g.genre} ({g.count})</span>
@@ -687,8 +687,8 @@ export function DashboardPage() {
                     </div>
                   </div>
                   <div>
-                    <div className="mb-2 text-xs text-rose-400">Lowest Rated</div>
-                    <div className="space-y-1.5 text-xs">
+                    <div className="mb-2 text-sm text-rose-400">Lowest Rated</div>
+                    <div className="space-y-1.5 text-sm">
                       {insights.genres.least_favorites.map((g) => (
                         <div key={g.genre} className="flex justify-between rounded bg-slate-950/70 px-2.5 py-1.5">
                           <span>{g.genre} ({g.count})</span>
@@ -701,10 +701,10 @@ export function DashboardPage() {
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Genre-Specific Extreme Rating Tendencies
                 </h2>
-                <div className="grid gap-4 sm:grid-cols-2 text-xs">
+                <div className="grid gap-4 sm:grid-cols-2 text-sm">
                   <div>
                     <div className="mb-2 text-amber-400">Most 9–10 Ratings</div>
                     <div className="space-y-1.5">
@@ -736,10 +736,10 @@ export function DashboardPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             {insights.media_types && (
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Media-Type Comparison
                 </h2>
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-800 text-slate-400">
                     <tr>
                       <th className="py-2">Type</th>
@@ -766,10 +766,10 @@ export function DashboardPage() {
 
             {insights.extreme_clubs && (
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="mb-3 text-base font-semibold uppercase tracking-wider text-slate-300">
                   Extreme Rating Clubs (10/10 &amp; 1/10)
                 </h2>
-                <div className="grid gap-4 sm:grid-cols-2 text-xs">
+                <div className="grid gap-4 sm:grid-cols-2 text-sm">
                   <div>
                     <div className="mb-2 font-semibold text-amber-400">
                       10/10 Club — {insights.extreme_clubs.ten_club.count} ({insights.extreme_clubs.ten_club.pct}%)
@@ -803,21 +803,21 @@ export function DashboardPage() {
           {insights.directors && (
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                <h2 className="text-base font-semibold uppercase tracking-wider text-slate-300">
                   Director Preferences &amp; Trivia
                 </h2>
-                <span className="text-xs text-slate-400">
+                <span className="text-sm text-slate-400">
                   {insights.directors.available
                     ? `${insights.directors.coverage_count} rated titles matched • min ${insights.directors.min_sample_size} films`
                     : "No director metadata loaded yet"}
                 </span>
               </div>
               {!insights.directors.available ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-sm text-slate-400">
                   Go to <strong>Jobs &amp; Sync</strong> and click <strong>Fetch Posters &amp; Directors</strong>, then click <strong>Refresh Analytics</strong> to see your favorite and disliked directors.
                 </p>
               ) : (
-                <div className="grid gap-4 md:grid-cols-3 text-xs">
+                <div className="grid gap-4 md:grid-cols-3 text-sm">
                   <div>
                     <div className="mb-2 font-semibold text-emerald-400">Favorite Directors</div>
                     <div className="space-y-1.5">
@@ -841,12 +841,12 @@ export function DashboardPage() {
                     </div>
                   </div>
                   <div>
-                    <div className="mb-2 font-semibold text-sky-400">Most Watched Directors</div>
+                    <div className="mb-2 font-semibold text-amber-400">Most Watched Directors</div>
                     <div className="space-y-1.5">
                       {(insights.directors.most_watched ?? []).map((d) => (
                         <div key={d.director} className="flex justify-between rounded bg-slate-950/70 px-2.5 py-1.5">
                           <span className="truncate pr-2">{d.director}</span>
-                          <span className="shrink-0 text-sky-300">{d.count} films ({d.avg_rating}★)</span>
+                          <span className="shrink-0 text-amber-300">{d.count} films ({d.avg_rating}★)</span>
                         </div>
                       ))}
                     </div>

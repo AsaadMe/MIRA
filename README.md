@@ -1,3 +1,5 @@
+<div align="center">
+
 # MIRA — Media Insights, Ratings & Analytics
 
 > Self-hosted personal movie, TV & game library, IMDb sync engine, and analytics dashboard.
@@ -8,14 +10,39 @@
 ![React](https://img.shields.io/badge/React%20%2B%20TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+<br />
+
+<img src="docs/screenshots/dashboard-overview.webp" alt="MIRA Analytics Dashboard" width="90%" />
+
+</div>
+
 ---
 
 ## Highlights
 
 - **IMDb Sync**: Syncs both **Ratings** and **Watchlist** from your public IMDb profile (`p....` or `ur...`), with automatic daily scheduling or on-demand sync via incremental diff/merge.
-- **Rich Analytics**: Precomputed dashboard metrics, rating distributions, genre breakdowns, timelines, and extreme-rating insights.
-- **Lazy Poster Caching & Directors**: Posters load on demand into `mira_posters` without slowing down imports; missing directors enrich asynchronously via Wikidata SPARQL.
+- **Rich Analytics**: Precomputed dashboard metrics, rating distributions, genre breakdowns, activity heatmaps, Year in Review, and extreme-rating insights.
+- **Taste Match & Lazy Posters**: Ranks watchlist picks by personal genre/director affinity; posters cache on demand into `mira_posters`, while directors enrich via Wikidata SPARQL.
 - **CSV & JSON Workflows**: Full **Merge** / **Replace** CSV imports and JSON/CSV library backups.
+
+<table>
+  <tr>
+    <td align="center" valign="middle" width="50%">
+      <img src="docs/screenshots/what-to-watch.webp" alt="What to Watch Next — Taste Match" />
+    </td>
+    <td align="center" valign="middle" width="50%">
+      <img src="docs/screenshots/ratings.webp" alt="Rated Titles Library" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <sub><strong>What to Watch Next</strong> — Watchlist picks ranked by your genre, director &amp; IMDb affinity.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <sub><strong>Rated Library</strong> — Fast search, filtering, infinite scroll, and on-demand IMDb sync.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

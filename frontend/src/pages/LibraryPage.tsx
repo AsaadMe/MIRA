@@ -212,7 +212,7 @@ export function LibraryPage({ preset }: Props) {
             <button
               onClick={() => triggerPresetSync(preset === "watchlist" ? "watchlist" : "ratings")}
               disabled={syncing}
-              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+              className="flex h-9 items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:opacity-60"
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
               {syncing
@@ -224,14 +224,14 @@ export function LibraryPage({ preset }: Props) {
           )}
           <button
             onClick={() => setViewMode("grid")}
-            className={`rounded-lg p-2 ${viewMode === "grid" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-lg ${viewMode === "grid" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
             title="Grid view"
           >
             <LayoutGrid className="h-4 w-4" />
           </button>
           <button
             onClick={() => setViewMode("list")}
-            className={`rounded-lg p-2 ${viewMode === "list" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-lg ${viewMode === "list" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
             title="List view"
           >
             <List className="h-4 w-4" />
