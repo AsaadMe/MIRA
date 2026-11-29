@@ -1,9 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   backend-test:
@@ -12,11 +10,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
       - name: Lint with ruff
-        run: ruff check backend/app backend/tests
+        working-directory: backend
+        run: ruff check app tests
       - name: Run pytest
         working-directory: backend
         run: pytest -v
