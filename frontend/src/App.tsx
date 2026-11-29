@@ -165,7 +165,7 @@ export default function App() {
       </header>
 
       {/* Tablet (icons) & Desktop (full) sidebar */}
-      <aside className="hidden shrink-0 flex-col border-r border-slate-700/80 bg-slate-900/70 p-2 md:flex md:w-16 lg:w-60 lg:p-4">
+      <aside className="hidden shrink-0 flex-col border-r border-slate-700/80 bg-slate-900/70 p-2 md:sticky md:top-0 md:flex md:h-screen md:w-16 md:overflow-y-auto lg:w-60 lg:p-4">
         <div className="mb-6 flex items-center justify-center gap-2.5 px-1 lg:justify-start lg:px-2">
           <Clapperboard className="h-6 w-6 shrink-0 text-amber-400" />
           <div className="hidden lg:block">
