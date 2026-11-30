@@ -3,7 +3,7 @@ import uuid
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class MovieSummary(BaseModel):
+class MediaItemSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -23,7 +23,7 @@ class MovieSummary(BaseModel):
     updated_at: datetime
 
 
-class MovieDetail(MovieSummary):
+class MediaItemDetail(MediaItemSummary):
     original_title: str | None = None
     release_date: date | None = None
     imdb_vote_count: int | None = None
@@ -32,8 +32,8 @@ class MovieDetail(MovieSummary):
     metadata_updated_at: datetime | None = None
 
 
-class PaginatedMovies(BaseModel):
-    items: list[MovieSummary]
+class PaginatedMediaItems(BaseModel):
+    items: list[MediaItemSummary]
     total: int
     page: int
     page_size: int

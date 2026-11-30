@@ -133,11 +133,16 @@ def test_json_backup_roundtrip(db_session, tmp_path, monkeypatch):
     assert res["processed"] == 3
     assert db_session.query(MediaItem).count() == 3
 
+    # Legacy JSON backups with top-level "movies" key remain supported
+    legacy_content = content.replace('"media_items":', '"movies":', 1)
+    legacy_res = import_json_backup(db_session, legacy_content, mode="merge")
+    assert legacy_res["processed"] == 3
+
 
 def test_api_movies_search_filter_and_sync_endpoints(client, db_session):
     import_csv_data(db_session, SAMPLE_RATINGS_CSV, dataset_type="ratings", mode="merge")
 
-    resp = client.get("/api/movies?q=Dark&media_type=movie")
+    resp = client.get("/api/media-items?q=Dark&media_type=movie")
     assert resp.status_code == 200
     data = resp.json()
     assert data["total"] == 1
@@ -183,9 +188,9 @@ def test_deep_analytics_insights_endpoint(client, db_session):
         'tt0903747,10,2024-03-10,Breaking Bad,tvSeries,9.5,49,2008,"Crime, Drama, Thriller",""\n'
     )
     import_csv_data(db_session, csv_with_dirs, dataset_type="ratings", mode="merge")
-    resp = client.get("/api/analytics/insights")
+    resp = client.get("/api/analytics/dashboard")
     assert resp.status_code == 200
-    data = resp.json()
+    data = resp.json()["insights"]
     assert data["empty"] is False
     assert data["stats"]["count"] == 4
     assert data["extreme_clubs"]["ten_club"]["count"] == 2
@@ -393,7 +398,7 @@ def test_incremental_sync_preserves_local_metadata_and_diffs_ratings(client, db_
     assert dk.user_rating.rating == 8
 
     # API list endpoint exposes local lazy poster path even before download
-    resp = client.get("/api/movies?q=Matrix")
+    resp = client.get("/api/media-items?q=Matrix")
     assert resp.status_code == 200
     assert resp.json()["items"][0]["poster_url"] == "/api/posters/tt0133093.jpg"
 
@@ -608,7 +613,7 @@ def test_watchlist_does_not_affect_analytics_and_library_counts(client, db_sessi
     assert after_ov.total_series == before_ov.total_series
     assert after_genres == before_genres
 
-    counts_resp = client.get("/api/movies/counts")
+    counts_resp = client.get("/api/media-items/counts")
     assert counts_resp.status_code == 200
     assert counts_resp.json() == {
         "all": 4,

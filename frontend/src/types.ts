@@ -1,4 +1,4 @@
-export interface MovieSummary {
+export interface MediaItemSummary {
   id: number;
   imdb_id: string;
   title: string;
@@ -25,7 +25,7 @@ export interface LibraryCounts {
   watchlist: number;
 }
 
-export interface MovieDetail extends MovieSummary {
+export interface MediaItemDetail extends MediaItemSummary {
   original_title: string | null;
   release_date: string | null;
   imdb_vote_count: number | null;
@@ -34,8 +34,8 @@ export interface MovieDetail extends MovieSummary {
   metadata_updated_at: string | null;
 }
 
-export interface PaginatedMovies {
-  items: MovieSummary[];
+export interface PaginatedMediaItems {
+  items: MediaItemSummary[];
   total: number;
   page: number;
   page_size: number;

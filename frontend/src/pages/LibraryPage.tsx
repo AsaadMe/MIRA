@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, Film, Globe, LayoutGrid, List, RefreshCw, Search, Star, X } from "lucide-react";
 import { api } from "../api";
-import type { IMDbSearchResult, MovieDetail, MovieSummary } from "../types";
+import type { IMDbSearchResult, MediaItemDetail, MediaItemSummary } from "../types";
 
 interface Props {
   preset: "all" | "movies" | "tv_series" | "video_game" | "watchlist" | "rated";
@@ -14,7 +14,7 @@ function defaultSortForPreset(preset: Props["preset"]): string {
 }
 
 export function LibraryPage({ preset }: Props) {
-  const [items, setItems] = useState<MovieSummary[]>([]);
+  const [items, setItems] = useState<MediaItemSummary[]>([]);
   const [genres, setGenres] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -25,7 +25,7 @@ export function LibraryPage({ preset }: Props) {
   const [sortBy, setSortBy] = useState(() => defaultSortForPreset(preset));
   const [sortDir, setSortDir] = useState("desc");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [selected, setSelected] = useState<MovieDetail | null>(null);
+  const [selected, setSelected] = useState<MediaItemDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 

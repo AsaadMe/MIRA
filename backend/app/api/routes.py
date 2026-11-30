@@ -23,31 +23,27 @@ from app.models import (
 from app.providers.imdb import search_imdb_catalog
 from app.queue import enqueue_tracked_job
 from app.schemas import (
-    AnalyticsOverview,
     AppSettingsOut,
     AppSettingsUpdate,
     ExportRequest,
-    GenreStat,
     IMDbSearchResult,
     JobAccepted,
     JobOut,
     LibraryCounts,
-    MovieDetail,
-    MovieSummary,
-    PaginatedMovies,
-    RatingBucket,
+    MediaItemDetail,
+    MediaItemSummary,
+    PaginatedMediaItems,
     SyncHistoryOut,
-    TimelinePoint,
 )
-from app.services.analytics_service import get_cached_analytics, get_dashboard_payload
+from app.services.analytics_service import get_dashboard_payload
 from app.services.import_export_service import safe_export_path, safe_upload_path
 from app.services.sync_service import _cache_poster_locally
 
 router = APIRouter(prefix="/api")
 
 
-def _to_movie_summary(m: MediaItem) -> MovieSummary:
-    return MovieSummary(
+def _to_media_item_summary(m: MediaItem) -> MediaItemSummary:
+    return MediaItemSummary(
         id=m.id,
         imdb_id=m.imdb_id,
         title=m.title,
@@ -70,8 +66,8 @@ def _to_movie_summary(m: MediaItem) -> MovieSummary:
     )
 
 
-@router.get("/movies", response_model=PaginatedMovies)
-def list_movies(
+@router.get("/media-items", response_model=PaginatedMediaItems)
+def list_media_items(
     q: str | None = None,
     media_type: str | None = None,
     genre: str | None = None,
@@ -146,8 +142,8 @@ def list_movies(
 
     items = db.scalars(stmt).all()
     total_pages = max(1, math.ceil(total / page_size))
-    return PaginatedMovies(
-        items=[_to_movie_summary(m) for m in items],
+    return PaginatedMediaItems(
+        items=[_to_media_item_summary(m) for m in items],
         total=total,
         page=page,
         page_size=page_size,
@@ -155,7 +151,7 @@ def list_movies(
     )
 
 
-@router.get("/movies/counts", response_model=LibraryCounts)
+@router.get("/media-items/counts", response_model=LibraryCounts)
 def get_library_counts(db: Session = Depends(get_db)):
     return LibraryCounts(
         all=db.scalar(select(func.count(MediaItem.id))) or 0,
@@ -167,20 +163,20 @@ def get_library_counts(db: Session = Depends(get_db)):
     )
 
 
-@router.get("/movies/{movie_id}", response_model=MovieDetail)
-def get_movie(movie_id: int, db: Session = Depends(get_db)):
-    movie = db.get(MediaItem, movie_id)
-    if not movie:
-        raise HTTPException(status_code=404, detail="Movie not found")
-    summary = _to_movie_summary(movie)
-    return MovieDetail(
+@router.get("/media-items/{item_id}", response_model=MediaItemDetail)
+def get_media_item(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(MediaItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Media item not found")
+    summary = _to_media_item_summary(item)
+    return MediaItemDetail(
         **summary.model_dump(),
-        original_title=movie.original_title,
-        release_date=movie.release_date,
-        imdb_vote_count=movie.imdb_vote_count,
-        plot=movie.plot,
-        directors=[d.strip() for d in movie.directors.split(",") if d.strip()] if movie.directors else [],
-        metadata_updated_at=movie.metadata_updated_at,
+        original_title=item.original_title,
+        release_date=item.release_date,
+        imdb_vote_count=item.imdb_vote_count,
+        plot=item.plot,
+        directors=[d.strip() for d in item.directors.split(",") if d.strip()] if item.directors else [],
+        metadata_updated_at=item.metadata_updated_at,
     )
 
 
@@ -217,7 +213,7 @@ def trigger_imdb_sync(
     return JobAccepted(job_id=job.id, status=job.status, message="IMDb sync queued.")
 
 
-@router.post("/movies/enrich-posters", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)
+@router.post("/media-items/enrich-posters", response_model=JobAccepted, status_code=status.HTTP_202_ACCEPTED)
 def trigger_poster_enrichment(db: Session = Depends(get_db)):
     job = enqueue_tracked_job(
         db,
@@ -404,31 +400,6 @@ def update_app_settings(body: AppSettingsUpdate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(row)
     return row
-
-
-@router.get("/analytics/overview", response_model=AnalyticsOverview)
-def analytics_overview(db: Session = Depends(get_db)):
-    return get_cached_analytics(db)["overview"]
-
-
-@router.get("/analytics/ratings", response_model=list[RatingBucket])
-def analytics_ratings(db: Session = Depends(get_db)):
-    return get_cached_analytics(db)["ratings"]
-
-
-@router.get("/analytics/genres", response_model=list[GenreStat])
-def analytics_genres(db: Session = Depends(get_db)):
-    return get_cached_analytics(db)["genres"]
-
-
-@router.get("/analytics/timeline", response_model=list[TimelinePoint])
-def analytics_timeline(db: Session = Depends(get_db)):
-    return get_cached_analytics(db)["timeline"]
-
-
-@router.get("/analytics/insights")
-def analytics_insights(db: Session = Depends(get_db)):
-    return get_cached_analytics(db)["insights"]
 
 
 @router.get("/analytics/dashboard")

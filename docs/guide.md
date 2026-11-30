@@ -9,7 +9,7 @@ MIRA (*Media Insights, Ratings & Analytics*) is a modular-monolith web applicati
 ```text
 ├── compose.yaml               # Service orchestration (nginx, frontend, api, worker, scheduler, postgres, redis)
 ├── backend/
-│   ├── Dockerfile             # Multi-stage Python 3.12 image shared by api, worker, and scheduler
+│   ├── Dockerfile             # Multi-stage Python 3.15 image shared by api, worker, and scheduler
 │   ├── alembic/               # Database schema migrations
 │   ├── app/
 │   │   ├── main.py            # FastAPI app, /health, /metrics, /api router
@@ -62,7 +62,7 @@ cd frontend && npm run build
 ## Core Subsystems
 
 ### 1. Data Model ([models.py](../backend/app/models.py))
-- **Title metadata (`Movie`, `Genre`, `MovieGenre`)** is decoupled from **user state (`UserRating`, `WatchlistEntry`)**. Removing an item from the watchlist deletes only `WatchlistEntry`, never `Movie` or `UserRating`.
+- **Title metadata (`MediaItem`, `Genre`, `MediaItemGenre`)** is decoupled from **user state (`UserRating`, `WatchlistEntry`)**. Removing an item from the watchlist deletes only `WatchlistEntry`, never `MediaItem` or `UserRating`.
 - **`BackgroundJob` & `SyncHistory`** persist RQ job and sync state in PostgreSQL.
 - **`AnalyticsSnapshot` (`id=1`)** stores precomputed All-Time analytics JSON for instant dashboard loads.
 

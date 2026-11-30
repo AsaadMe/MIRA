@@ -74,7 +74,7 @@ def import_csv_data(
 
 def import_json_backup(db: Session, content: str, mode: str = "merge") -> dict:
     payload = parse_mira_json(content)
-    movies_data = payload.get("movies", [])
+    items_data = payload.get("media_items") if "media_items" in payload else payload.get("movies", [])
 
     if mode == "replace":
         db.execute(delete(WatchlistEntry))
@@ -82,7 +82,7 @@ def import_json_backup(db: Session, content: str, mode: str = "merge") -> dict:
 
     added = 0
     updated = 0
-    for item in movies_data:
+    for item in items_data:
         rec = NormalizedTitleRecord(
             imdb_id=item["imdb_id"],
             title=item["title"],
@@ -127,7 +127,7 @@ def import_json_backup(db: Session, content: str, mode: str = "merge") -> dict:
                 )
 
     db.commit()
-    return {"mode": mode, "processed": len(movies_data), "added": added, "updated": updated}
+    return {"mode": mode, "processed": len(items_data), "added": added, "updated": updated}
 
 
 def export_csv_file(db: Session, dataset: str, job_id: str) -> str:
@@ -220,7 +220,7 @@ def export_json_file(db: Session, dataset: str, job_id: str) -> str:
     payload: dict = {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "dataset": dataset,
-        "movies": items,
+        "media_items": items,
     }
 
     if dataset == "backup":

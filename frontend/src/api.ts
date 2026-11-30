@@ -1,18 +1,12 @@
 import type {
-  AnalyticsInsights,
-  AnalyticsOverview,
   AppSettings,
   DashboardPayload,
-  GenreStat,
   IMDbSearchResult,
   JobOut,
   LibraryCounts,
-  MovieDetail,
-  MovieSummary,
-  PaginatedMovies,
-  RatingBucket,
+  MediaItemDetail,
+  PaginatedMediaItems,
   SyncHistoryOut,
-  TimelinePoint,
 } from "./types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -30,18 +24,13 @@ export const api = {
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== "") qs.set(k, String(v));
     });
-    return request<PaginatedMovies>(`/api/movies?${qs.toString()}`);
+    return request<PaginatedMediaItems>(`/api/media-items?${qs.toString()}`);
   },
-  getMovie: (id: number) => request<MovieDetail>(`/api/movies/${id}`),
-  getLibraryCounts: () => request<LibraryCounts>("/api/movies/counts"),
+  getMovie: (id: number) => request<MediaItemDetail>(`/api/media-items/${id}`),
+  getLibraryCounts: () => request<LibraryCounts>("/api/media-items/counts"),
   getGenres: () => request<string[]>("/api/genres"),
   searchImdb: (q: string) => request<IMDbSearchResult[]>(`/api/imdb/search?q=${encodeURIComponent(q)}`),
 
-  getOverview: () => request<AnalyticsOverview>("/api/analytics/overview"),
-  getRatingDist: () => request<RatingBucket[]>("/api/analytics/ratings"),
-  getGenreStats: () => request<GenreStat[]>("/api/analytics/genres"),
-  getTimeline: () => request<TimelinePoint[]>("/api/analytics/timeline"),
-  getInsights: () => request<AnalyticsInsights>("/api/analytics/insights"),
   getDashboard: (year?: number | null) =>
     request<DashboardPayload>(year ? `/api/analytics/dashboard?year=${year}` : "/api/analytics/dashboard"),
   refreshAnalytics: () =>
@@ -50,7 +39,7 @@ export const api = {
   triggerSync: (syncType: "full" | "ratings" | "watchlist" = "full") =>
     request<{ job_id: string }>(`/api/sync/imdb?sync_type=${syncType}`, { method: "POST" }),
   enrichPosters: () =>
-    request<{ job_id: string }>("/api/movies/enrich-posters", { method: "POST" }),
+    request<{ job_id: string }>("/api/media-items/enrich-posters", { method: "POST" }),
   getSyncHistory: () => request<SyncHistoryOut[]>("/api/sync/history"),
   getJobs: () => request<JobOut[]>("/api/jobs"),
   getJob: (id: string) => request<JobOut>(`/api/jobs/${id}`),

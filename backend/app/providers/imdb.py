@@ -187,8 +187,8 @@ def parse_imdb_csv(content: str, dataset_type: str = "ratings") -> tuple[list[No
 def parse_mira_json(content: str) -> dict[str, Any]:
     """Validate and parse a MIRA JSON backup payload."""
     data = json.loads(content)
-    if not isinstance(data, dict) or "movies" not in data:
-        raise ValueError("Invalid MIRA JSON backup: missing 'movies' list.")
+    if not isinstance(data, dict) or ("media_items" not in data and "movies" not in data):
+        raise ValueError("Invalid MIRA JSON backup: missing 'media_items' list.")
     return data
 
 
