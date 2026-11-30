@@ -652,3 +652,26 @@ def test_dashboard_activity_taste_match_and_year_in_review(client, db_session):
     assert len(ydata["year_summary"]["top_rated"]) == 3
     assert len(ydata["year_summary"]["worst_rated"]) == 3
     assert ydata["year_summary"]["worst_rated"][0]["imdb_id"] == "tt0468569"
+
+    # Year snapshot is cached in AnalyticsSnapshot(id=2024) and reused across refreshes if hash matches
+    snap_2024 = db_session.get(AnalyticsSnapshot, 2024)
+    assert snap_2024 is not None
+    assert "fingerprint" in snap_2024.payload
+    from app.services.analytics_service import refresh_analytics_cache
+
+    refresh_analytics_cache(db_session)
+    year_resp_2 = client.get("/api/analytics/dashboard?year=2024")
+    assert year_resp_2.status_code == 200
+    assert year_resp_2.json()["computed_at"] == ydata["computed_at"]
+
+    # Adding a new rating in 2024 changes the fingerprint and invalidates/recomputes 2024
+    import_csv_data(
+        db_session,
+        'Const,Your Rating,Date Rated,Title,Title Type,Year,Genres\ntt0133093,9,2024-06-01,The Matrix,movie,1999,"Action, Sci-Fi"\n',
+        dataset_type="ratings",
+        mode="merge",
+    )
+    year_resp_3 = client.get("/api/analytics/dashboard?year=2024")
+    assert year_resp_3.status_code == 200
+    assert year_resp_3.json()["year_summary"]["total_rated"] == 4
+    assert year_resp_3.json()["computed_at"] != ydata["computed_at"]

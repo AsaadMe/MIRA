@@ -1,5 +1,6 @@
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
+import hashlib
 import logging
 import math
 from statistics import mean, median, multimode, stdev, variance
@@ -813,16 +814,56 @@ def get_cached_analytics(db: Session) -> dict:
     return refresh_analytics_cache(db)
 
 
+def _compute_year_fingerprint(db: Session, year: int) -> str:
+    """Compute a deterministic SHA-256 fingerprint of all rated items in a given year."""
+    bounds = _year_bounds(year)
+    assert bounds is not None
+    rows = db.execute(
+        select(
+            MediaItem.id,
+            UserRating.rating,
+            UserRating.rated_at,
+            UserRating.updated_at,
+            MediaItem.updated_at,
+            MediaItem.directors,
+            MediaItem.imdb_rating,
+        )
+        .join(MediaItem, MediaItem.id == UserRating.media_item_id)
+        .where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
+        .order_by(MediaItem.id.asc())
+    ).all()
+    h = hashlib.sha256()
+    for r in rows:
+        h.update(f"{r[0]}|{r[1]}|{r[2]}|{r[3]}|{r[4]}|{r[5]}|{r[6]}\n".encode("utf-8"))
+    return h.hexdigest()
+
+
 def get_dashboard_payload(db: Session, year: int | None = None) -> dict:
-    """Return full dashboard analytics, either from All-Time cache or scoped to a single year."""
+    """Return full dashboard analytics, using hash-validated per-year snapshots in PostgreSQL."""
     if year is None:
         return get_cached_analytics(db)
 
     cached = get_cached_analytics(db)
-    computed_at = datetime.now(timezone.utc).isoformat()
+    fingerprint = _compute_year_fingerprint(db, year)
+    row = db.get(AnalyticsSnapshot, year)
+    if (
+        row
+        and row.payload
+        and row.payload.get("fingerprint") == fingerprint
+        and "year_summary" in row.payload
+    ):
+        return {
+            **row.payload,
+            "watchlist_picks": cached.get("watchlist_picks", []),
+            "years": cached.get("years") or get_available_years(db),
+        }
+
+    now = datetime.now(timezone.utc)
+    computed_at = now.isoformat()
     insights = get_deep_analytics(db, year=year)
     insights["computed_at"] = computed_at
-    return {
+    year_payload = {
+        "fingerprint": fingerprint,
         "computed_at": computed_at,
         "overview": get_overview(db, year=year).model_dump(),
         "ratings": [b.model_dump() for b in get_rating_distribution(db, year=year)],
@@ -830,7 +871,18 @@ def get_dashboard_payload(db: Session, year: int | None = None) -> dict:
         "timeline": [t.model_dump() for t in get_ratings_timeline(db, year=year)],
         "insights": insights,
         "activity_calendar": get_activity_calendar(db, year=year),
+        "year_summary": get_year_summary(db, year),
+    }
+
+    if row is None:
+        db.add(AnalyticsSnapshot(id=year, payload=year_payload, computed_at=now))
+    else:
+        row.payload = year_payload
+        row.computed_at = now
+    db.commit()
+
+    return {
+        **year_payload,
         "watchlist_picks": cached.get("watchlist_picks", []),
         "years": cached.get("years") or get_available_years(db),
-        "year_summary": get_year_summary(db, year),
     }
