@@ -13,6 +13,13 @@ function defaultSortForPreset(preset: Props["preset"]): string {
   return "activity_date";
 }
 
+function formatDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
 export function LibraryPage({ preset }: Props) {
   const [items, setItems] = useState<MediaItemSummary[]>([]);
   const [genres, setGenres] = useState<string[]>([]);
@@ -375,6 +382,8 @@ export function LibraryPage({ preset }: Props) {
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Your Rating</th>
                 <th className="px-4 py-3">IMDb</th>
+                <th className="px-4 py-3">Rated Date</th>
+                {preset === "watchlist" && <th className="px-4 py-3">Added</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
@@ -389,6 +398,10 @@ export function LibraryPage({ preset }: Props) {
                   <td className="px-4 py-3 text-slate-400">{m.media_type.replace("_", " ")}</td>
                   <td className="px-4 py-3 text-amber-400">{m.user_rating ?? "—"}</td>
                   <td className="px-4 py-3 text-slate-300">{m.imdb_rating ?? "—"}</td>
+                  <td className="px-4 py-3 text-slate-400">{formatDate(m.rated_at)}</td>
+                  {preset === "watchlist" && (
+                    <td className="px-4 py-3 text-slate-400">{formatDate(m.watchlist_added_at)}</td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -502,7 +515,7 @@ export function LibraryPage({ preset }: Props) {
                     {selected.directors.join(", ")}
                   </div>
                 )}
-                <div className="flex gap-4 pt-1">
+                <div className="flex flex-wrap gap-4 pt-1">
                   <div>
                     <span className="text-slate-400">Your Rating: </span>
                     <span className="font-semibold text-amber-400">{selected.user_rating ?? "—"}</span>
@@ -511,6 +524,18 @@ export function LibraryPage({ preset }: Props) {
                     <span className="text-slate-400">IMDb: </span>
                     <span className="font-semibold text-slate-200">{selected.imdb_rating ?? "—"}</span>
                   </div>
+                  {selected.rated_at && (
+                    <div>
+                      <span className="text-slate-400">Rated: </span>
+                      <span className="font-medium text-slate-200">{formatDate(selected.rated_at)}</span>
+                    </div>
+                  )}
+                  {selected.watchlist_added_at && (
+                    <div>
+                      <span className="text-slate-400">Added to Watchlist: </span>
+                      <span className="font-medium text-slate-200">{formatDate(selected.watchlist_added_at)}</span>
+                    </div>
+                  )}
                 </div>
                 {selected.genres.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
