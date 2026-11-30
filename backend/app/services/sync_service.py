@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.models import (
     AppSettings,
     Genre,
-    Movie,
+    MediaItem,
     SyncHistory,
     UserRating,
     WatchlistEntry,
@@ -54,79 +54,79 @@ def _as_utc(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
-def upsert_movie(db: Session, rec: NormalizedTitleRecord) -> tuple[Movie, bool]:
-    """Idempotently insert or update a Movie by imdb_id. Returns (movie, created)."""
-    movie = db.scalar(select(Movie).where(Movie.imdb_id == rec.imdb_id))
-    created = movie is None
-    if movie is None:
-        movie = Movie(imdb_id=rec.imdb_id, title=rec.title, media_type=rec.media_type)
-        db.add(movie)
+def upsert_media_item(db: Session, rec: NormalizedTitleRecord) -> tuple[MediaItem, bool]:
+    """Idempotently insert or update a MediaItem by imdb_id. Returns (item, created)."""
+    item = db.scalar(select(MediaItem).where(MediaItem.imdb_id == rec.imdb_id))
+    created = item is None
+    if item is None:
+        item = MediaItem(imdb_id=rec.imdb_id, title=rec.title, media_type=rec.media_type)
+        db.add(item)
 
     changed = created
-    if movie.title != rec.title:
-        movie.title = rec.title
+    if item.title != rec.title:
+        item.title = rec.title
         changed = True
-    if rec.release_year is not None and movie.release_year != rec.release_year:
-        movie.release_year = rec.release_year
+    if rec.release_year is not None and item.release_year != rec.release_year:
+        item.release_year = rec.release_year
         changed = True
-    if rec.release_date is not None and movie.release_date != rec.release_date:
-        movie.release_date = rec.release_date
+    if rec.release_date is not None and item.release_date != rec.release_date:
+        item.release_date = rec.release_date
         changed = True
-    if rec.media_type and movie.media_type != rec.media_type:
-        movie.media_type = rec.media_type
+    if rec.media_type and item.media_type != rec.media_type:
+        item.media_type = rec.media_type
         changed = True
-    if rec.runtime_minutes is not None and movie.runtime_minutes != rec.runtime_minutes:
-        movie.runtime_minutes = rec.runtime_minutes
+    if rec.runtime_minutes is not None and item.runtime_minutes != rec.runtime_minutes:
+        item.runtime_minutes = rec.runtime_minutes
         changed = True
-    if rec.imdb_rating is not None and movie.imdb_rating != rec.imdb_rating:
-        movie.imdb_rating = rec.imdb_rating
+    if rec.imdb_rating is not None and item.imdb_rating != rec.imdb_rating:
+        item.imdb_rating = rec.imdb_rating
         changed = True
-    if rec.imdb_vote_count is not None and movie.imdb_vote_count != rec.imdb_vote_count:
-        movie.imdb_vote_count = rec.imdb_vote_count
+    if rec.imdb_vote_count is not None and item.imdb_vote_count != rec.imdb_vote_count:
+        item.imdb_vote_count = rec.imdb_vote_count
         changed = True
     if (
         rec.poster_url
-        and not (movie.poster_url and movie.poster_url.startswith("/api/posters/"))
-        and movie.poster_url != rec.poster_url
+        and not (item.poster_url and item.poster_url.startswith("/api/posters/"))
+        and item.poster_url != rec.poster_url
     ):
-        movie.poster_url = rec.poster_url
+        item.poster_url = rec.poster_url
         changed = True
-    if rec.plot and movie.plot != rec.plot:
-        movie.plot = rec.plot
+    if rec.plot and item.plot != rec.plot:
+        item.plot = rec.plot
         changed = True
-    if rec.genres and {g.name for g in movie.genres} != set(rec.genres):
-        movie.genres = _get_or_create_genres(db, rec.genres)
+    if rec.genres and {g.name for g in item.genres} != set(rec.genres):
+        item.genres = _get_or_create_genres(db, rec.genres)
         changed = True
     if rec.directors:
         joined_directors = ", ".join(rec.directors)
-        if movie.directors != joined_directors:
-            movie.directors = joined_directors
+        if item.directors != joined_directors:
+            item.directors = joined_directors
             changed = True
 
     if changed:
-        movie.metadata_updated_at = datetime.now(timezone.utc)
+        item.metadata_updated_at = datetime.now(timezone.utc)
         db.flush()
-    return movie, created
+    return item, created
 
 
 def apply_ratings_records(
     db: Session, records: list[NormalizedTitleRecord], source: str = "imdb"
 ) -> tuple[int, int]:
-    """Upsert movies and their UserRating rows. Returns (added, updated)."""
+    """Upsert media items and their UserRating rows. Returns (added, updated)."""
     added = 0
     updated = 0
     for rec in records:
-        movie, movie_created = upsert_movie(db, rec)
+        item, item_created = upsert_media_item(db, rec)
         if rec.user_rating is None:
-            if movie_created:
+            if item_created:
                 added += 1
             continue
 
-        rating_row = db.scalar(select(UserRating).where(UserRating.movie_id == movie.id))
+        rating_row = db.scalar(select(UserRating).where(UserRating.media_item_id == item.id))
         if rating_row is None:
             db.add(
                 UserRating(
-                    movie_id=movie.id,
+                    media_item_id=item.id,
                     rating=rec.user_rating,
                     rated_at=rec.rated_at,
                     source=source,
@@ -144,7 +144,7 @@ def apply_ratings_records(
                 if rec.rated_at is not None:
                     rating_row.rated_at = rec.rated_at
                 rating_row.source = source
-            if changed or movie_created:
+            if changed or item_created:
                 updated += 1
     return added, updated
 
@@ -155,32 +155,32 @@ def apply_watchlist_records(
     source: str = "imdb",
     remove_missing: bool = True,
 ) -> tuple[int, int, int]:
-    """Upsert movies and WatchlistEntry rows. Never deletes Movie or UserRating on removal."""
+    """Upsert media items and WatchlistEntry rows. Never deletes MediaItem or UserRating on removal."""
     added = 0
     updated = 0
     removed = 0
-    seen_movie_ids: set[int] = set()
+    seen_item_ids: set[int] = set()
 
     for rec in records:
-        movie, movie_created = upsert_movie(db, rec)
-        seen_movie_ids.add(movie.id)
-        entry = db.scalar(select(WatchlistEntry).where(WatchlistEntry.movie_id == movie.id))
+        item, item_created = upsert_media_item(db, rec)
+        seen_item_ids.add(item.id)
+        entry = db.scalar(select(WatchlistEntry).where(WatchlistEntry.media_item_id == item.id))
         if entry is None:
             db.add(
                 WatchlistEntry(
-                    movie_id=movie.id,
+                    media_item_id=item.id,
                     added_at=rec.added_at or datetime.now(timezone.utc),
                     source=source,
                 )
             )
             added += 1
-        elif movie_created:
+        elif item_created:
             updated += 1
 
     if remove_missing:
         existing_entries = db.scalars(select(WatchlistEntry)).all()
         for entry in existing_entries:
-            if entry.movie_id not in seen_movie_ids:
+            if entry.media_item_id not in seen_item_ids:
                 db.delete(entry)
                 removed += 1
 
@@ -213,21 +213,21 @@ def enrich_missing_posters(db: Session, limit: int = 3000) -> dict[str, int]:
     poster_dir = Path(get_settings().poster_dir).resolve()
     poster_dir.mkdir(parents=True, exist_ok=True)
 
-    movies = db.scalars(
-        select(Movie)
-        .where(or_(Movie.poster_url.is_(None), Movie.poster_url.like("http%")))
-        .order_by(Movie.id.desc())
+    items = db.scalars(
+        select(MediaItem)
+        .where(or_(MediaItem.poster_url.is_(None), MediaItem.poster_url.like("http%")))
+        .order_by(MediaItem.id.desc())
         .limit(limit)
     ).all()
-    if not movies:
+    if not items:
         return {"checked": 0, "updated": 0}
 
     updated = 0
     batch_size = 50
     with httpx.Client(timeout=10, limits=httpx.Limits(max_connections=8)) as client:
         with ThreadPoolExecutor(max_workers=6) as pool:
-            for i in range(0, len(movies), batch_size):
-                batch = movies[i : i + batch_size]
+            for i in range(0, len(items), batch_size):
+                batch = items[i : i + batch_size]
                 local_urls = list(
                     pool.map(
                         lambda m: _cache_poster_locally(m.imdb_id, m.poster_url, poster_dir, client),
@@ -235,41 +235,41 @@ def enrich_missing_posters(db: Session, limit: int = 3000) -> dict[str, int]:
                     )
                 )
                 now = datetime.now(timezone.utc)
-                for movie, local_url in zip(batch, local_urls):
+                for item, local_url in zip(batch, local_urls):
                     if local_url:
-                        movie.poster_url = local_url
-                        movie.metadata_updated_at = now
+                        item.poster_url = local_url
+                        item.metadata_updated_at = now
                         updated += 1
                 db.commit()
-    return {"checked": len(movies), "updated": updated}
+    return {"checked": len(items), "updated": updated}
 
 
 def enrich_missing_directors(db: Session, limit: int = 3000) -> dict[str, int]:
     """Batch-fetch missing director names from Wikidata SPARQL in chunks of 100."""
-    movies = db.scalars(
-        select(Movie)
-        .where(Movie.directors.is_(None), Movie.media_type.in_(["movie", "tv_movie", "short", "tv_series"]))
-        .order_by(Movie.id.desc())
+    items = db.scalars(
+        select(MediaItem)
+        .where(MediaItem.directors.is_(None), MediaItem.media_type.in_(["movie", "tv_movie", "short", "tv_series"]))
+        .order_by(MediaItem.id.desc())
         .limit(limit)
     ).all()
-    if not movies:
+    if not items:
         return {"checked": 0, "updated": 0}
 
     updated = 0
     chunk_size = 100
     with httpx.Client(timeout=20) as client:
-        for i in range(0, len(movies), chunk_size):
-            batch = movies[i : i + chunk_size]
+        for i in range(0, len(items), chunk_size):
+            batch = items[i : i + chunk_size]
             found = fetch_directors_batch([m.imdb_id for m in batch], client=client)
             now = datetime.now(timezone.utc)
-            for movie in batch:
-                names = found.get(movie.imdb_id)
+            for item in batch:
+                names = found.get(item.imdb_id)
                 if names:
-                    movie.directors = ", ".join(names)
-                    movie.metadata_updated_at = now
+                    item.directors = ", ".join(names)
+                    item.metadata_updated_at = now
                     updated += 1
             db.commit()
-    return {"checked": len(movies), "updated": updated}
+    return {"checked": len(items), "updated": updated}
 
 
 def run_imdb_sync(

@@ -25,8 +25,8 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class Movie(Base):
-    __tablename__ = "movies"
+class MediaItem(Base):
+    __tablename__ = "media_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     imdb_id: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
@@ -48,13 +48,13 @@ class Movie(Base):
     )
 
     genres: Mapped[list["Genre"]] = relationship(
-        secondary="movie_genres", back_populates="movies", lazy="selectin"
+        secondary="media_item_genres", back_populates="media_items", lazy="selectin"
     )
     user_rating: Mapped["UserRating | None"] = relationship(
-        back_populates="movie", uselist=False, cascade="all, delete-orphan", lazy="selectin"
+        back_populates="media_item", uselist=False, cascade="all, delete-orphan", lazy="selectin"
     )
     watchlist_entry: Mapped["WatchlistEntry | None"] = relationship(
-        back_populates="movie", uselist=False, cascade="all, delete-orphan", lazy="selectin"
+        back_populates="media_item", uselist=False, cascade="all, delete-orphan", lazy="selectin"
     )
 
 
@@ -64,27 +64,27 @@ class Genre(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
 
-    movies: Mapped[list["Movie"]] = relationship(
-        secondary="movie_genres", back_populates="genres"
+    media_items: Mapped[list["MediaItem"]] = relationship(
+        secondary="media_item_genres", back_populates="genres"
     )
 
 
-class MovieGenre(Base):
-    __tablename__ = "movie_genres"
+class MediaItemGenre(Base):
+    __tablename__ = "media_item_genres"
 
-    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"), primary_key=True)
+    media_item_id: Mapped[int] = mapped_column(ForeignKey("media_items.id", ondelete="CASCADE"), primary_key=True)
     genre_id: Mapped[int] = mapped_column(ForeignKey("genres.id", ondelete="CASCADE"), primary_key=True)
 
 
 class UserRating(Base):
     __tablename__ = "user_ratings"
     __table_args__ = (
-        UniqueConstraint("movie_id", name="uq_user_ratings_movie_id"),
+        UniqueConstraint("media_item_id", name="uq_user_ratings_media_item_id"),
         CheckConstraint("rating >= 1 AND rating <= 10", name="ck_user_ratings_range"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"), nullable=False)
+    media_item_id: Mapped[int] = mapped_column(ForeignKey("media_items.id", ondelete="CASCADE"), nullable=False)
     rating: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     source: Mapped[str] = mapped_column(String(50), default="imdb", nullable=False)
@@ -93,20 +93,20 @@ class UserRating(Base):
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    movie: Mapped["Movie"] = relationship(back_populates="user_rating")
+    media_item: Mapped["MediaItem"] = relationship(back_populates="user_rating")
 
 
 class WatchlistEntry(Base):
     __tablename__ = "watchlist_entries"
-    __table_args__ = (UniqueConstraint("movie_id", name="uq_watchlist_entries_movie_id"),)
+    __table_args__ = (UniqueConstraint("media_item_id", name="uq_watchlist_entries_media_item_id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"), nullable=False)
+    media_item_id: Mapped[int] = mapped_column(ForeignKey("media_items.id", ondelete="CASCADE"), nullable=False)
     added_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     source: Mapped[str] = mapped_column(String(50), default="imdb", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
-    movie: Mapped["Movie"] = relationship(back_populates="watchlist_entry")
+    media_item: Mapped["MediaItem"] = relationship(back_populates="watchlist_entry")
 
 
 class SyncHistory(Base):

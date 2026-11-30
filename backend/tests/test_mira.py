@@ -1,6 +1,6 @@
 import pytest
 
-from app.models import AnalyticsSnapshot, AppSettings, BackgroundJob, Movie, UserRating, WatchlistEntry
+from app.models import AnalyticsSnapshot, AppSettings, BackgroundJob, MediaItem, UserRating, WatchlistEntry
 from app.providers.imdb import (
     IMDbProvider,
     IMDbUnavailableError,
@@ -58,17 +58,17 @@ def test_parse_imdb_csv_and_dedup():
 def test_import_merge_and_replace(db_session):
     res1 = import_csv_data(db_session, SAMPLE_RATINGS_CSV, dataset_type="ratings", mode="merge")
     assert res1["added"] == 3
-    assert db_session.query(Movie).count() == 3
+    assert db_session.query(MediaItem).count() == 3
 
     # Merge a new single rating preserves existing 3
     extra_csv = 'Const,Your Rating,Date Rated,Title,Title Type,Year,Genres\ntt0133093,9,2024-05-01,The Matrix,movie,1999,"Action, Sci-Fi"\n'
     import_csv_data(db_session, extra_csv, dataset_type="ratings", mode="merge")
     assert db_session.query(UserRating).count() == 4
 
-    # Replace ratings leaves only 1 active UserRating, while keeping Movie rows
+    # Replace ratings leaves only 1 active UserRating, while keeping MediaItem rows
     import_csv_data(db_session, extra_csv, dataset_type="ratings", mode="replace")
     assert db_session.query(UserRating).count() == 1
-    assert db_session.query(Movie).count() == 4
+    assert db_session.query(MediaItem).count() == 4
 
 
 def test_watchlist_removal_preserves_movie_and_rating(db_session):
@@ -84,7 +84,7 @@ def test_watchlist_removal_preserves_movie_and_rating(db_session):
     db_session.commit()
     assert removed == 1
     assert db_session.query(WatchlistEntry).count() == 1
-    shawshank = db_session.query(Movie).filter_by(imdb_id="tt0111161").one()
+    shawshank = db_session.query(MediaItem).filter_by(imdb_id="tt0111161").one()
     assert shawshank.user_rating is not None
     assert shawshank.user_rating.rating == 10
 
@@ -117,7 +117,7 @@ def test_failed_imdb_sync_does_not_corrupt_data(db_session):
     with pytest.raises(IMDbUnavailableError):
         run_imdb_sync(db_session, provider=FailingProvider(), sync_type="full")
 
-    assert db_session.query(Movie).count() == 3
+    assert db_session.query(MediaItem).count() == 3
     assert db_session.query(UserRating).count() == 3
 
 
@@ -131,7 +131,7 @@ def test_json_backup_roundtrip(db_session, tmp_path, monkeypatch):
     content = (tmp_path / filename).read_text(encoding="utf-8")
     res = import_json_backup(db_session, content, mode="replace")
     assert res["processed"] == 3
-    assert db_session.query(Movie).count() == 3
+    assert db_session.query(MediaItem).count() == 3
 
 
 def test_api_movies_search_filter_and_sync_endpoints(client, db_session):
@@ -331,7 +331,7 @@ def test_graphql_provider_resolves_profile_and_parses_ratings(monkeypatch):
 
 def test_incremental_sync_preserves_local_metadata_and_diffs_ratings(client, db_session):
     import_csv_data(db_session, SAMPLE_RATINGS_CSV, dataset_type="ratings", mode="merge")
-    shawshank = db_session.query(Movie).filter_by(imdb_id="tt0111161").one()
+    shawshank = db_session.query(MediaItem).filter_by(imdb_id="tt0111161").one()
     shawshank.poster_url = "/api/posters/tt0111161.jpg"
     shawshank.directors = "Frank Darabont"
     db_session.commit()
@@ -389,7 +389,7 @@ def test_incremental_sync_preserves_local_metadata_and_diffs_ratings(client, db_
     db_session.refresh(shawshank)
     assert shawshank.poster_url == "/api/posters/tt0111161.jpg"
     assert shawshank.directors == "Frank Darabont"
-    dk = db_session.query(Movie).filter_by(imdb_id="tt0468569").one()
+    dk = db_session.query(MediaItem).filter_by(imdb_id="tt0468569").one()
     assert dk.user_rating.rating == 8
 
     # API list endpoint exposes local lazy poster path even before download
@@ -580,7 +580,7 @@ def test_full_and_watchlist_sync(db_session):
     assert wl_hist.status == "completed"
     assert wl_hist.items_removed == 1
     assert db_session.query(WatchlistEntry).count() == 0
-    assert db_session.query(Movie).filter_by(imdb_id="tt0111161").one().user_rating.rating == 10
+    assert db_session.query(MediaItem).filter_by(imdb_id="tt0111161").one().user_rating.rating == 10
 
 
 def test_watchlist_does_not_affect_analytics_and_library_counts(client, db_session):

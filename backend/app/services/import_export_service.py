@@ -9,9 +9,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import AppSettings, Movie, SyncHistory, UserRating, WatchlistEntry
+from app.models import AppSettings, MediaItem, SyncHistory, UserRating, WatchlistEntry
 from app.providers.imdb import NormalizedTitleRecord, parse_mira_json, parse_imdb_csv
-from app.services.sync_service import apply_ratings_records, apply_watchlist_records, upsert_movie
+from app.services.sync_service import apply_ratings_records, apply_watchlist_records, upsert_media_item
 
 
 def safe_upload_path(filename: str) -> Path:
@@ -101,26 +101,26 @@ def import_json_backup(db: Session, content: str, mode: str = "merge") -> dict:
             if item.get("watchlist_added_at")
             else None,
         )
-        movie, created = upsert_movie(db, rec)
+        item_row, created = upsert_media_item(db, rec)
         if created:
             added += 1
         else:
             updated += 1
 
         if rec.user_rating is not None:
-            existing_r = db.scalar(select(UserRating).where(UserRating.movie_id == movie.id))
+            existing_r = db.scalar(select(UserRating).where(UserRating.media_item_id == item_row.id))
             if existing_r is None:
-                db.add(UserRating(movie_id=movie.id, rating=rec.user_rating, rated_at=rec.rated_at, source="json_import"))
+                db.add(UserRating(media_item_id=item_row.id, rating=rec.user_rating, rated_at=rec.rated_at, source="json_import"))
             else:
                 existing_r.rating = rec.user_rating
                 existing_r.rated_at = rec.rated_at
 
         if item.get("in_watchlist"):
-            existing_w = db.scalar(select(WatchlistEntry).where(WatchlistEntry.movie_id == movie.id))
+            existing_w = db.scalar(select(WatchlistEntry).where(WatchlistEntry.media_item_id == item_row.id))
             if existing_w is None:
                 db.add(
                     WatchlistEntry(
-                        movie_id=movie.id,
+                        media_item_id=item_row.id,
                         added_at=rec.added_at or datetime.now(timezone.utc),
                         source="json_import",
                     )
@@ -131,7 +131,7 @@ def import_json_backup(db: Session, content: str, mode: str = "merge") -> dict:
 
 
 def export_csv_file(db: Session, dataset: str, job_id: str) -> str:
-    stmt = select(Movie).order_by(Movie.title.asc())
+    stmt = select(MediaItem).order_by(MediaItem.title.asc())
     movies = db.scalars(stmt).all()
 
     buf = io.StringIO()
@@ -186,7 +186,7 @@ def export_csv_file(db: Session, dataset: str, job_id: str) -> str:
 
 
 def export_json_file(db: Session, dataset: str, job_id: str) -> str:
-    movies = db.scalars(select(Movie).order_by(Movie.title.asc())).all()
+    movies = db.scalars(select(MediaItem).order_by(MediaItem.title.asc())).all()
     items = []
     for m in movies:
         if dataset == "ratings" and m.user_rating is None:

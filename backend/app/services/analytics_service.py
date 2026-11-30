@@ -7,7 +7,7 @@ from statistics import mean, median, multimode, stdev, variance
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import AnalyticsSnapshot, Genre, Movie, MovieGenre, UserRating, WatchlistEntry
+from app.models import AnalyticsSnapshot, Genre, MediaItem, MediaItemGenre, UserRating, WatchlistEntry
 from app.schemas import AnalyticsOverview, GenreStat, RatingBucket, TimelinePoint
 
 logger = logging.getLogger(__name__)
@@ -27,10 +27,10 @@ def get_overview(db: Session, year: int | None = None) -> AnalyticsOverview:
     total_watchlist = db.scalar(select(func.count(WatchlistEntry.id))) or 0
     rated_by_type = dict(
         db.execute(
-            select(Movie.media_type, func.count(Movie.id))
-            .join(UserRating, UserRating.movie_id == Movie.id)
-            .where(Movie.media_type.in_(["movie", "tv_series", "video_game"]), *rating_filters)
-            .group_by(Movie.media_type)
+            select(MediaItem.media_type, func.count(MediaItem.id))
+            .join(UserRating, UserRating.media_item_id == MediaItem.id)
+            .where(MediaItem.media_type.in_(["movie", "tv_series", "video_game"]), *rating_filters)
+            .group_by(MediaItem.media_type)
         ).all()
     )
     total_movies = rated_by_type.get("movie", 0)
@@ -38,14 +38,14 @@ def get_overview(db: Session, year: int | None = None) -> AnalyticsOverview:
     total_games = rated_by_type.get("video_game", 0)
     avg_user = db.scalar(select(func.avg(UserRating.rating)).where(*rating_filters))
     avg_imdb = db.scalar(
-        select(func.avg(Movie.imdb_rating))
-        .join(UserRating, UserRating.movie_id == Movie.id)
-        .where(Movie.imdb_rating.is_not(None), *rating_filters)
+        select(func.avg(MediaItem.imdb_rating))
+        .join(UserRating, UserRating.media_item_id == MediaItem.id)
+        .where(MediaItem.imdb_rating.is_not(None), *rating_filters)
     )
     total_runtime = (
         db.scalar(
-            select(func.coalesce(func.sum(Movie.runtime_minutes), 0))
-            .join(UserRating, UserRating.movie_id == Movie.id)
+            select(func.coalesce(func.sum(MediaItem.runtime_minutes), 0))
+            .join(UserRating, UserRating.media_item_id == MediaItem.id)
             .where(*rating_filters)
         )
         or 0
@@ -79,17 +79,17 @@ def get_genre_stats(db: Session, limit: int = 12, year: int | None = None) -> li
     stmt = (
         select(
             Genre.name,
-            func.count(MovieGenre.movie_id),
+            func.count(MediaItemGenre.media_item_id),
             func.avg(UserRating.rating),
         )
-        .join(MovieGenre, MovieGenre.genre_id == Genre.id)
-        .join(UserRating, UserRating.movie_id == MovieGenre.movie_id)
+        .join(MediaItemGenre, MediaItemGenre.genre_id == Genre.id)
+        .join(UserRating, UserRating.media_item_id == MediaItemGenre.media_item_id)
     )
     if bounds:
         stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
     rows = db.execute(
         stmt.group_by(Genre.name)
-        .order_by(func.count(MovieGenre.movie_id).desc())
+        .order_by(func.count(MediaItemGenre.media_item_id).desc())
         .limit(limit)
     ).all()
     return [
@@ -160,8 +160,8 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     bounds = _year_bounds(year)
     stmt = (
         select(UserRating)
-        .join(Movie, Movie.id == UserRating.movie_id)
-        .options(selectinload(UserRating.movie).selectinload(Movie.genres))
+        .join(MediaItem, MediaItem.id == UserRating.media_item_id)
+        .options(selectinload(UserRating.media_item).selectinload(MediaItem.genres))
     )
     if bounds:
         stmt = stmt.where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
@@ -201,44 +201,44 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     mid_count = counts.get(5, 0) + counts.get(6, 0) + counts.get(7, 0)
 
     # 3 & 13 & 15. You vs IMDb + Disagreements
-    paired = [r for r in rated_rows if r.movie and r.movie.imdb_rating is not None]
-    diffs = [r.rating - float(r.movie.imdb_rating) for r in paired]
+    paired = [r for r in rated_rows if r.media_item and r.media_item.imdb_rating is not None]
+    diffs = [r.rating - float(r.media_item.imdb_rating) for r in paired]
     abs_diffs = [abs(d) for d in diffs]
     pearson_imdb = _pearson(
         [float(r.rating) for r in paired],
-        [float(r.movie.imdb_rating) for r in paired],
+        [float(r.media_item.imdb_rating) for r in paired],
     )
     disagreements = sum(1 for d in abs_diffs if d >= 2.0)
     within_one = sum(1 for d in abs_diffs if d <= 1.0)
 
-    sorted_by_diff = sorted(paired, key=lambda r: r.rating - float(r.movie.imdb_rating))
+    sorted_by_diff = sorted(paired, key=lambda r: r.rating - float(r.media_item.imdb_rating))
     biggest_loves = [
         {
-            "id": r.movie.id,
-            "imdb_id": r.movie.imdb_id,
-            "title": r.movie.title,
-            "release_year": r.movie.release_year,
-            "media_type": r.movie.media_type,
+            "id": r.media_item.id,
+            "imdb_id": r.media_item.imdb_id,
+            "title": r.media_item.title,
+            "release_year": r.media_item.release_year,
+            "media_type": r.media_item.media_type,
             "user_rating": r.rating,
-            "imdb_rating": r.movie.imdb_rating,
-            "diff": round(r.rating - float(r.movie.imdb_rating), 2),
+            "imdb_rating": r.media_item.imdb_rating,
+            "diff": round(r.rating - float(r.media_item.imdb_rating), 2),
         }
         for r in reversed(sorted_by_diff[-5:])
-        if (r.rating - float(r.movie.imdb_rating)) > 0
+        if (r.rating - float(r.media_item.imdb_rating)) > 0
     ]
     biggest_hates = [
         {
-            "id": r.movie.id,
-            "imdb_id": r.movie.imdb_id,
-            "title": r.movie.title,
-            "release_year": r.movie.release_year,
-            "media_type": r.movie.media_type,
+            "id": r.media_item.id,
+            "imdb_id": r.media_item.imdb_id,
+            "title": r.media_item.title,
+            "release_year": r.media_item.release_year,
+            "media_type": r.media_item.media_type,
             "user_rating": r.rating,
-            "imdb_rating": r.movie.imdb_rating,
-            "diff": round(r.rating - float(r.movie.imdb_rating), 2),
+            "imdb_rating": r.media_item.imdb_rating,
+            "diff": round(r.rating - float(r.media_item.imdb_rating), 2),
         }
         for r in sorted_by_diff[:5]
-        if (r.rating - float(r.movie.imdb_rating)) < 0
+        if (r.rating - float(r.media_item.imdb_rating)) < 0
     ]
 
     # 4, 5, 6, 16. Evolution & Activity Patterns
@@ -292,17 +292,17 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     age_rows: list[tuple[float, float, float]] = []
     ref_year = datetime.now().year
     for r in rated_rows:
-        yr = r.movie.release_year if r.movie else None
+        yr = r.media_item.release_year if r.media_item else None
         if yr and 1880 <= yr <= ref_year + 2:
             decade = (yr // 10) * 10
             decade_map[decade].append(r)
-            if r.movie.imdb_rating is not None:
+            if r.media_item.imdb_rating is not None:
                 age = float((r.rated_at.year if r.rated_at else ref_year) - yr)
-                age_rows.append((age, float(r.rating), float(r.movie.imdb_rating)))
+                age_rows.append((age, float(r.rating), float(r.media_item.imdb_rating)))
 
     by_decade = []
     for dec, items in sorted(decade_map.items()):
-        imdbs = [float(i.movie.imdb_rating) for i in items if i.movie.imdb_rating is not None]
+        imdbs = [float(i.media_item.imdb_rating) for i in items if i.media_item.imdb_rating is not None]
         by_decade.append(
             {
                 "decade": f"{dec}s",
@@ -313,8 +313,8 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
             }
         )
 
-    pre_2000 = [r.rating for r in rated_rows if r.movie.release_year and r.movie.release_year < 2000]
-    post_2000 = [r.rating for r in rated_rows if r.movie.release_year and r.movie.release_year >= 2000]
+    pre_2000 = [r.rating for r in rated_rows if r.media_item.release_year and r.media_item.release_year < 2000]
+    post_2000 = [r.rating for r in rated_rows if r.media_item.release_year and r.media_item.release_year >= 2000]
 
     age_corr = None
     age_partial_corr = None
@@ -334,7 +334,7 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     # 9 & 10. Genre Rankings & Extremes
     genre_rows_map: dict[str, list[int]] = defaultdict(list)
     for r in rated_rows:
-        for g in r.movie.genres:
+        for g in r.media_item.genres:
             genre_rows_map[g.name].append(r.rating)
 
     min_genre_samples = 10 if sum(1 for v in genre_rows_map.values() if len(v) >= 10) >= 5 else 2
@@ -366,11 +366,11 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     # 11. Media-Type Comparison
     mt_map: dict[str, list[UserRating]] = defaultdict(list)
     for r in rated_rows:
-        mt_map[r.movie.media_type].append(r)
+        mt_map[r.media_item.media_type].append(r)
 
     media_types = []
     for mt, items in sorted(mt_map.items(), key=lambda kv: len(kv[1]), reverse=True):
-        imdbs = [float(i.movie.imdb_rating) for i in items if i.movie.imdb_rating is not None]
+        imdbs = [float(i.media_item.imdb_rating) for i in items if i.media_item.imdb_rating is not None]
         media_types.append(
             {
                 "media_type": mt,
@@ -385,10 +385,10 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     # 14. Extreme Clubs (10/10 & 1/10)
     def build_club(score_val: int) -> dict:
         members = [r for r in rated_rows if r.rating == score_val]
-        by_mt = dict(Counter(r.movie.media_type for r in members))
+        by_mt = dict(Counter(r.media_item.media_type for r in members))
         notable = sorted(
             members,
-            key=lambda r: (r.movie.imdb_vote_count or 0, r.movie.imdb_rating or 0),
+            key=lambda r: (r.media_item.imdb_vote_count or 0, r.media_item.imdb_rating or 0),
             reverse=True,
         )[:8]
         return {
@@ -397,12 +397,12 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
             "by_media_type": by_mt,
             "notable": [
                 {
-                    "id": r.movie.id,
-                    "imdb_id": r.movie.imdb_id,
-                    "title": r.movie.title,
-                    "release_year": r.movie.release_year,
-                    "media_type": r.movie.media_type,
-                    "imdb_rating": r.movie.imdb_rating,
+                    "id": r.media_item.id,
+                    "imdb_id": r.media_item.imdb_id,
+                    "title": r.media_item.title,
+                    "release_year": r.media_item.release_year,
+                    "media_type": r.media_item.media_type,
+                    "imdb_rating": r.media_item.imdb_rating,
                 }
                 for r in notable
             ],
@@ -415,9 +415,9 @@ def get_deep_analytics(db: Session, year: int | None = None) -> dict:
     dir_map: dict[str, list[int]] = defaultdict(list)
     dir_coverage = 0
     for r in rated_rows:
-        if r.movie and r.movie.directors:
+        if r.media_item and r.media_item.directors:
             dir_coverage += 1
-            for dname in [d.strip() for d in r.movie.directors.split(",") if d.strip()]:
+            for dname in [d.strip() for d in r.media_item.directors.split(",") if d.strip()]:
                 dir_map[dname].append(r.rating)
 
     min_dir_samples = 3 if sum(1 for v in dir_map.values() if len(v) >= 3) >= 5 else 2
@@ -565,8 +565,8 @@ def get_activity_calendar(db: Session, year: int | None = None) -> dict:
     bounds = _year_bounds(year)
     stmt = (
         select(UserRating)
-        .join(Movie, Movie.id == UserRating.movie_id)
-        .options(selectinload(UserRating.movie))
+        .join(MediaItem, MediaItem.id == UserRating.media_item_id)
+        .options(selectinload(UserRating.media_item))
         .where(UserRating.rated_at.is_not(None))
     )
     if bounds:
@@ -579,7 +579,7 @@ def get_activity_calendar(db: Session, year: int | None = None) -> dict:
         if r.rated_at is None:
             continue
         d = r.rated_at.date()
-        by_day[d].append(r.movie.title)
+        by_day[d].append(r.media_item.title)
         dow_ratings[d.weekday()].append(r.rating)
 
     if year is not None:
@@ -618,8 +618,8 @@ def get_watchlist_recommendations(db: Session, limit: int = 8) -> list[dict]:
     """Score unrated watchlist items using personal genre, director, and IMDb rating affinity."""
     rated_rows = db.scalars(
         select(UserRating)
-        .join(Movie, Movie.id == UserRating.movie_id)
-        .options(selectinload(UserRating.movie).selectinload(Movie.genres))
+        .join(MediaItem, MediaItem.id == UserRating.media_item_id)
+        .options(selectinload(UserRating.media_item).selectinload(MediaItem.genres))
     ).all()
     if not rated_rows:
         return []
@@ -628,10 +628,10 @@ def get_watchlist_recommendations(db: Session, limit: int = 8) -> list[dict]:
     genre_sums: dict[str, list[int]] = defaultdict(list)
     dir_sums: dict[str, list[int]] = defaultdict(list)
     for r in rated_rows:
-        for g in r.movie.genres:
+        for g in r.media_item.genres:
             genre_sums[g.name].append(r.rating)
-        if r.movie.directors:
-            for d in r.movie.directors.split(","):
+        if r.media_item.directors:
+            for d in r.media_item.directors.split(","):
                 name = d.strip()
                 if name:
                     dir_sums[name].append(r.rating)
@@ -645,15 +645,15 @@ def get_watchlist_recommendations(db: Session, limit: int = 8) -> list[dict]:
 
     watchlist_entries = db.scalars(
         select(WatchlistEntry)
-        .join(Movie, Movie.id == WatchlistEntry.movie_id)
-        .outerjoin(UserRating, UserRating.movie_id == Movie.id)
+        .join(MediaItem, MediaItem.id == WatchlistEntry.media_item_id)
+        .outerjoin(UserRating, UserRating.media_item_id == MediaItem.id)
         .where(UserRating.id.is_(None))
-        .options(selectinload(WatchlistEntry.movie).selectinload(Movie.genres))
+        .options(selectinload(WatchlistEntry.media_item).selectinload(MediaItem.genres))
     ).all()
 
     scored: list[dict] = []
     for entry in watchlist_entries:
-        m = entry.movie
+        m = entry.media_item
         m_genres = [g.name for g in m.genres]
         if m_genres:
             g_scores = [genre_shrunk.get(g, global_avg) for g in m_genres]
@@ -715,9 +715,9 @@ def get_year_summary(db: Session, year: int) -> dict:
     assert bounds is not None
     rows = db.scalars(
         select(UserRating)
-        .join(Movie, Movie.id == UserRating.movie_id)
+        .join(MediaItem, MediaItem.id == UserRating.media_item_id)
         .where(UserRating.rated_at >= bounds[0], UserRating.rated_at < bounds[1])
-        .options(selectinload(UserRating.movie).selectinload(Movie.genres))
+        .options(selectinload(UserRating.media_item).selectinload(MediaItem.genres))
         .order_by(UserRating.rated_at.asc(), UserRating.id.asc())
     ).all()
 
@@ -726,9 +726,9 @@ def get_year_summary(db: Session, year: int) -> dict:
 
     def _brief(r: UserRating) -> dict:
         return {
-            "imdb_id": r.movie.imdb_id,
-            "title": r.movie.title,
-            "release_year": r.movie.release_year,
+            "imdb_id": r.media_item.imdb_id,
+            "title": r.media_item.title,
+            "release_year": r.media_item.release_year,
             "rating": r.rating,
             "rated_at": r.rated_at.date().isoformat() if r.rated_at else None,
         }
@@ -737,19 +737,23 @@ def get_year_summary(db: Session, year: int) -> dict:
     dir_counts: Counter[str] = Counter()
     total_mins = 0
     for r in rows:
-        total_mins += r.movie.runtime_minutes or 0
-        for g in r.movie.genres:
+        total_mins += r.media_item.runtime_minutes or 0
+        for g in r.media_item.genres:
             genre_counts[g.name] += 1
-        if r.movie.directors:
-            for d in r.movie.directors.split(","):
+        if r.media_item.directors:
+            for d in r.media_item.directors.split(","):
                 name = d.strip()
                 if name:
                     dir_counts[name] += 1
 
-    top_rated = sorted(rows, key=lambda r: (-r.rating, -(r.movie.imdb_rating or 0.0), r.movie.title))[:3]
+    top_rated = sorted(rows, key=lambda r: (-r.rating, -(r.media_item.imdb_rating or 0.0), r.media_item.title))[:3]
     worst_rated = sorted(
         rows,
-        key=lambda r: (r.rating, r.movie.imdb_rating if r.movie.imdb_rating is not None else 10.0, r.movie.title),
+        key=lambda r: (
+            r.rating,
+            r.media_item.imdb_rating if r.media_item.imdb_rating is not None else 10.0,
+            r.media_item.title,
+        ),
     )[:3]
 
     return {

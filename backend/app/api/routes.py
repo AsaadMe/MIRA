@@ -15,7 +15,7 @@ from app.models import (
     AppSettings,
     BackgroundJob,
     Genre,
-    Movie,
+    MediaItem,
     SyncHistory,
     UserRating,
     WatchlistEntry,
@@ -46,7 +46,7 @@ from app.services.sync_service import _cache_poster_locally
 router = APIRouter(prefix="/api")
 
 
-def _to_movie_summary(m: Movie) -> MovieSummary:
+def _to_movie_summary(m: MediaItem) -> MovieSummary:
     return MovieSummary(
         id=m.id,
         imdb_id=m.imdb_id,
@@ -90,31 +90,31 @@ def list_movies(
     db: Session = Depends(get_db),
 ):
     stmt = (
-        select(Movie)
-        .outerjoin(UserRating, UserRating.movie_id == Movie.id)
-        .outerjoin(WatchlistEntry, WatchlistEntry.movie_id == Movie.id)
+        select(MediaItem)
+        .outerjoin(UserRating, UserRating.media_item_id == MediaItem.id)
+        .outerjoin(WatchlistEntry, WatchlistEntry.media_item_id == MediaItem.id)
         .options(
-            selectinload(Movie.genres),
-            selectinload(Movie.user_rating),
-            selectinload(Movie.watchlist_entry),
+            selectinload(MediaItem.genres),
+            selectinload(MediaItem.user_rating),
+            selectinload(MediaItem.watchlist_entry),
         )
     )
 
     if q:
         term = q.strip()
-        conditions = [Movie.title.ilike(f"%{term}%"), Movie.imdb_id.ilike(f"%{term}%")]
+        conditions = [MediaItem.title.ilike(f"%{term}%"), MediaItem.imdb_id.ilike(f"%{term}%")]
         if term.isdigit():
-            conditions.append(Movie.release_year == int(term))
+            conditions.append(MediaItem.release_year == int(term))
         stmt = stmt.where(or_(*conditions))
 
     if media_type:
-        stmt = stmt.where(Movie.media_type == media_type)
+        stmt = stmt.where(MediaItem.media_type == media_type)
     if genre:
-        stmt = stmt.where(Movie.genres.any(Genre.name == genre))
+        stmt = stmt.where(MediaItem.genres.any(Genre.name == genre))
     if year_min is not None:
-        stmt = stmt.where(Movie.release_year >= year_min)
+        stmt = stmt.where(MediaItem.release_year >= year_min)
     if year_max is not None:
-        stmt = stmt.where(Movie.release_year <= year_max)
+        stmt = stmt.where(MediaItem.release_year <= year_max)
     if min_rating is not None:
         stmt = stmt.where(UserRating.rating >= min_rating)
     if in_watchlist is True:
@@ -129,25 +129,25 @@ def list_movies(
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
     sort_map = {
-        "activity_date": func.coalesce(UserRating.rated_at, WatchlistEntry.added_at, Movie.created_at),
+        "activity_date": func.coalesce(UserRating.rated_at, WatchlistEntry.added_at, MediaItem.created_at),
         "watchlist_added_at": WatchlistEntry.added_at,
-        "title": Movie.title,
-        "release_year": Movie.release_year,
+        "title": MediaItem.title,
+        "release_year": MediaItem.release_year,
         "user_rating": UserRating.rating,
-        "imdb_rating": Movie.imdb_rating,
+        "imdb_rating": MediaItem.imdb_rating,
         "rated_at": UserRating.rated_at,
-        "created_at": Movie.created_at,
-        "updated_at": Movie.updated_at,
+        "created_at": MediaItem.created_at,
+        "updated_at": MediaItem.updated_at,
     }
     sort_col = sort_map[sort_by]
     order_expr = asc(sort_col).nulls_last() if sort_dir == "asc" else desc(sort_col).nulls_last()
-    stmt = stmt.order_by(order_expr, Movie.id.desc())
+    stmt = stmt.order_by(order_expr, MediaItem.id.desc())
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
 
-    movies = db.scalars(stmt).all()
+    items = db.scalars(stmt).all()
     total_pages = max(1, math.ceil(total / page_size))
     return PaginatedMovies(
-        items=[_to_movie_summary(m) for m in movies],
+        items=[_to_movie_summary(m) for m in items],
         total=total,
         page=page,
         page_size=page_size,
@@ -158,10 +158,10 @@ def list_movies(
 @router.get("/movies/counts", response_model=LibraryCounts)
 def get_library_counts(db: Session = Depends(get_db)):
     return LibraryCounts(
-        all=db.scalar(select(func.count(Movie.id))) or 0,
-        movies=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "movie")) or 0,
-        tv_series=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "tv_series")) or 0,
-        video_game=db.scalar(select(func.count(Movie.id)).where(Movie.media_type == "video_game")) or 0,
+        all=db.scalar(select(func.count(MediaItem.id))) or 0,
+        movies=db.scalar(select(func.count(MediaItem.id)).where(MediaItem.media_type == "movie")) or 0,
+        tv_series=db.scalar(select(func.count(MediaItem.id)).where(MediaItem.media_type == "tv_series")) or 0,
+        video_game=db.scalar(select(func.count(MediaItem.id)).where(MediaItem.media_type == "video_game")) or 0,
         rated=db.scalar(select(func.count(UserRating.id))) or 0,
         watchlist=db.scalar(select(func.count(WatchlistEntry.id))) or 0,
     )
@@ -169,7 +169,7 @@ def get_library_counts(db: Session = Depends(get_db)):
 
 @router.get("/movies/{movie_id}", response_model=MovieDetail)
 def get_movie(movie_id: int, db: Session = Depends(get_db)):
-    movie = db.get(Movie, movie_id)
+    movie = db.get(MediaItem, movie_id)
     if not movie:
         raise HTTPException(status_code=404, detail="Movie not found")
     summary = _to_movie_summary(movie)
@@ -348,12 +348,12 @@ def get_poster(filename: str, db: Session = Depends(get_db)):
 
     if not path.exists():
         imdb_id = filename[:-4]
-        movie = db.scalar(select(Movie).where(Movie.imdb_id == imdb_id))
-        remote_url = movie.poster_url if (movie and movie.poster_url and movie.poster_url.startswith("http")) else None
+        item = db.scalar(select(MediaItem).where(MediaItem.imdb_id == imdb_id))
+        remote_url = item.poster_url if (item and item.poster_url and item.poster_url.startswith("http")) else None
         with httpx.Client(timeout=8) as client:
             local_url = _cache_poster_locally(imdb_id, remote_url, poster_dir, client)
-        if local_url and movie:
-            movie.poster_url = local_url
+        if local_url and item:
+            item.poster_url = local_url
             db.commit()
 
     if not path.exists():

@@ -46,44 +46,62 @@
 
 ---
 
-## Architecture
+## System Design
 
-| Service | Role |
+| Component | Responsibility |
 | :--- | :--- |
-| `nginx` | Sole public entrypoint (`http://localhost:8080`), routing `/api/*` and `/health` to FastAPI and `/*` to React. |
-| `frontend` | React + TypeScript + Tailwind + Recharts SPA served by unprivileged Nginx. |
-| `api` | FastAPI + SQLAlchemy 2.x + Alembic migrations, lazy poster cache, and Prometheus `/metrics`. |
-| `worker` | RQ background worker (`app.worker`) for IMDb syncs, CSV/JSON imports & exports, and Wikidata enrichment. |
-| `scheduler` | Periodic loop (`app.scheduler`) polling `app_settings` for daily full syncs with a 1-hour retry cooldown. |
-| `postgres` / `redis` | Internal-only (`backend_net`) storage with named volumes (`postgres_data`, `redis_data`, `mira_uploads`, `mira_exports`, `mira_posters`). |
+| **Web Client (`frontend`)** | React + TypeScript + Tailwind + Recharts SPA (Dashboard, What to Watch Next, Library, Jobs & Sync, Settings). |
+| **API Gateway (`nginx`)** | Single public entrypoint (`:8080`) routing `/*` to the SPA and `/api/*`, `/health`, `/metrics` to FastAPI. |
+| **API Server (`api`)** | FastAPI + SQLAlchemy 2.x handling library queries, Analytics & Taste Match, lazy poster caching, and job enqueueing. |
+| **Background Worker (`worker`)** | RQ worker executing IMDb GraphQL syncs, CSV/JSON imports & exports, Wikidata enrichment, and snapshot refreshes. |
+| **Scheduler (`scheduler`)** | Periodic loop polling `app_settings` to trigger daily full IMDb syncs with a 1-hour retry cooldown. |
+| **Data & Cache (`postgres`, `redis`, Volumes)** | PostgreSQL (`media_items`, `user_ratings`, `watchlist_entries`, `analytics_snapshots`, `background_jobs`), Redis RQ, and `mira_posters`/`mira_uploads`/`mira_exports`. |
 
 ```mermaid
-flowchart LR
-    User(["Browser / Client"]) -->|"HTTP :8080"| Nginx["nginx (nginx:1.27-alpine)"]
+flowchart TB
+    Client["Web Client - React + TypeScript SPA"] -->|"HTTP :8080"| Gateway["Nginx Reverse Proxy"]
+    Gateway -->|"/* Static SPA"| Client
+    Gateway -->|"/api/* & /health"| API
 
-    subgraph frontend_net["frontend_net (bridge)"]
-        Nginx -->|"/* (SPA)"| Frontend["frontend (:8080 unprivileged)"]
-        Nginx -->|"/api/*, /health, /metrics"| API["api (FastAPI :8000)"]
-        Worker["worker (RQ Worker)"]
-        Scheduler["scheduler (Python Loop)"]
+    subgraph App["Application Layer (FastAPI)"]
+        API["REST API & Validation"]
+        LibrarySvc["Library Search, Filters & Counts"]
+        AnalyticsSvc["Analytics, Year in Review & Taste Match"]
+        PosterSvc["Lazy Poster Cache Service"]
+        API --> LibrarySvc
+        API --> AnalyticsSvc
+        API --> PosterSvc
     end
 
-    subgraph backend_net["backend_net (internal: true)"]
-        API --> Postgres[("postgres:16-alpine :5432")]
-        API --> Redis[("redis:7-alpine :6379")]
-        Worker --> Postgres
-        Worker --> Redis
-        Scheduler --> Postgres
-        Scheduler --> Redis
+    subgraph Async["Async Job Pipeline"]
+        Redis[("Redis + RQ Queue")]
+        Worker["RQ Worker (Sync, Import/Export, Enrich)"]
+        Scheduler["Scheduler (Daily Auto-Sync)"]
+        API -->|"Enqueue Jobs"| Redis
+        Scheduler -->|"Trigger Full Sync"| Redis
+        Redis -->|"Dequeue"| Worker
     end
 
-    Worker -.->|"HTTPS Egress"| External["IMDb GraphQL, Suggestion & Wikidata SPARQL"]
-    API -.->|"HTTPS Search & Lazy Posters"| External
-
-    subgraph monitoring["Optional Profile: monitoring"]
-        Prom["prometheus (:9090)"] -->|"/metrics"| API
-        Graf["grafana (:3000)"] --> Prom
+    subgraph Storage["Persistence & Storage"]
+        DB[("PostgreSQL 16 (media_items, user_ratings, watchlist_entries, analytics_snapshots)")]
+        Volumes[("Local Volumes (mira_posters, mira_uploads, mira_exports)")]
     end
+
+    subgraph External["External Data Providers"]
+        IMDb["IMDb GraphQL & Suggestion API"]
+        Wikidata["Wikidata SPARQL"]
+    end
+
+    LibrarySvc -->|"Query & Paginate"| DB
+    AnalyticsSvc -->|"Read Snapshot / Compute"| DB
+    PosterSvc -->|"Read / Write .jpg"| Volumes
+    PosterSvc -.->|"Fetch on First View"| IMDb
+
+    Scheduler -->|"Read app_settings"| DB
+    Worker -->|"Upsert Items & Refresh Snapshot"| DB
+    Worker -->|"Read/Write Files"| Volumes
+    Worker -.->|"Ratings & Watchlist Sync"| IMDb
+    Worker -.->|"Batch Director Enrichment"| Wikidata
 ```
 
 ---
