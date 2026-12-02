@@ -643,7 +643,7 @@ export function DashboardPage() {
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold uppercase tracking-wider text-slate-300">
-                  Release Decade &amp; Movie Age Analysis
+                  Release Decade &amp; Media Age Analysis
                 </h2>
                 <div className="flex flex-wrap gap-3 text-sm text-slate-300">
                   <span>Pre-2000 avg: <strong>{insights.decades_and_age.pre_2000_avg ?? "—"}</strong></span>
@@ -658,7 +658,13 @@ export function DashboardPage() {
                     <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                     <XAxis dataKey="decade" stroke="#94a3b8" />
                     <YAxis domain={[0, 10]} stroke="#94a3b8" />
-                    <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: theme.tooltipBg, borderColor: "#334155" }}
+                      labelFormatter={(label, payload) => {
+                        const count = payload?.[0]?.payload?.count;
+                        return count !== undefined ? `${label} (${count} titles)` : String(label);
+                      }}
+                    />
                     <Bar dataKey="avg_rating" name="Your Avg" fill="#10b981" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="avg_imdb" name="IMDb Avg" fill="#64748b" radius={[4, 4, 0, 0]} />
                   </BarChart>
