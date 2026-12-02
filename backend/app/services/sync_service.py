@@ -292,6 +292,11 @@ def run_imdb_sync(
     db.refresh(history)
 
     try:
+        if user_id and not user_id.startswith("ur") and hasattr(provider, "resolve_user_id"):
+            user_id = provider.resolve_user_id(user_id)
+        if settings_row and user_id and user_id.startswith("ur") and settings_row.imdb_user_id != user_id:
+            settings_row.imdb_user_id = user_id
+
         total_found = 0
         total_added = 0
         total_updated = 0

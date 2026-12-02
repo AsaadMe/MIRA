@@ -20,7 +20,7 @@ from app.models import (
     UserRating,
     WatchlistEntry,
 )
-from app.providers.imdb import search_imdb_catalog
+from app.providers.imdb import extract_imdb_user_id, search_imdb_catalog
 from app.queue import enqueue_tracked_job
 from app.schemas import (
     AppSettingsOut,
@@ -393,7 +393,12 @@ def update_app_settings(body: AppSettingsUpdate, db: Session = Depends(get_db)):
     if not row:
         row = AppSettings(id=1)
         db.add(row)
-    row.imdb_user_id = body.imdb_user_id
+    profile_changed = body.imdb_profile_url != row.imdb_profile_url
+    if body.imdb_user_id:
+        row.imdb_user_id = body.imdb_user_id
+    elif profile_changed:
+        extracted = extract_imdb_user_id(None, body.imdb_profile_url)
+        row.imdb_user_id = extracted if (extracted and extracted.startswith("ur")) else None
     row.imdb_profile_url = body.imdb_profile_url
     row.auto_sync_enabled = body.auto_sync_enabled
     row.sync_interval_hours = body.sync_interval_hours
